@@ -166,7 +166,7 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
             { id: 'surahs', label: 'Short Surahs (Audio)' },
             { id: 'special', label: 'Qunoot & Kursi' },
             { id: 'quran', label: 'Full Quran (114)' },
-            { id: 'naat', label: 'Urdu Naat' },
+            { id: 'naat', label: 'Naat & Nasheed' },
           ] as Array<{ id: PrayersSubTab; label: string }>
         ).map((tab) => (
           <button
@@ -632,7 +632,7 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
         />
       )}
 
-      {/* Urdu Naat & Hamd */}
+      {/* Famous Naat, Nasheed & Hamd */}
       {subTab === 'naat' && <UrduNaatView />}
 
       {/* Dua Qunoot, Ayatul Kursi & Post-Salah */}

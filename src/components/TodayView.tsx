@@ -707,11 +707,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
         >
           <p className="text-xs text-[#0F5149] dark:text-[#74B8AB] font-medium">Audio Recitation</p>
           <h3 className="font-display text-2xl font-semibold text-[#17211E] dark:text-[#ECF0EE] group-hover:text-[#0F5149] dark:group-hover:text-[#74B8AB] transition-colors flex items-center gap-2">
-            Urdu Naat
+            Naat &amp; Nasheed
             <ArrowRight className="w-4 h-4 opacity-60 group-hover:translate-x-0.5 transition-transform" />
           </h3>
           <p className="text-sm text-[#56635F] dark:text-[#98A6A1]">
-            Stream 11 classic Urdu Naat and Hamd recitations with continuous playback.
+            54 verified streams across 21 countries, including Ayatul Kursi, 13 Pashto Naats &amp; Main Banunga Hafiz-e-Quran audio.
           </p>
         </button>
 

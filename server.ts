@@ -265,7 +265,13 @@ async function startServer() {
   app.post('/api/tts', async (req: Request, res: Response) => {
     if (!ensureApiKey(res)) return;
 
-    const { text } = req.body as { text?: string };
+    const { text, lang } = req.body as { text?: string; lang?: 'ar' | 'ur' };
+    const voiceLang = lang === 'ur' ? 'ur-PK' : 'ar-SA';
+    const voiceStyle =
+      lang === 'ur'
+        ? 'Warm, gentle, respectful poetic Urdu recitation, slow and clear, suitable for devotional children’s Islamic kalam'
+        : 'Calm, slow, respectful Classical Arabic pronunciation for teaching daily Islamic prayer (Salah) clearly word by word';
+
     const cleanText =
       typeof text === 'string'
         ? text
@@ -277,11 +283,14 @@ async function startServer() {
         : '';
 
     if (!cleanText) {
-      res.status(400).json({ error: 'Arabic prayer text is required for audio.' });
+      res.status(400).json({ error: 'Text is required for audio.' });
       return;
     }
 
-    const cacheKey = crypto.createHash('sha256').update(`${TTS_MODEL_NAME}|ar|Charon|${cleanText}`).digest('hex');
+    const cacheKey = crypto
+      .createHash('sha256')
+      .update(`${TTS_MODEL_NAME}|${voiceLang}|Charon|${cleanText}`)
+      .digest('hex');
     const cached = ttsCache.get(cacheKey);
     if (cached) {
       res.setHeader('Content-Type', 'audio/wav');
@@ -300,7 +309,7 @@ async function startServer() {
             annotations: [
               {
                 type: 'speech_metadata',
-                style: 'Calm, slow, respectful Classical Arabic pronunciation for teaching daily Islamic prayer (Salah) clearly word by word',
+                style: voiceStyle,
               },
             ],
           },
@@ -309,7 +318,7 @@ async function startServer() {
         generation_config: {
           speech_config: [
             {
-              language: 'ar-SA',
+              language: voiceLang,
               voice: 'Charon',
             },
           ],

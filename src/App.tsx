@@ -6,7 +6,7 @@ import {
   Home,
   Moon,
   Sun,
-  MessageCircle,
+  Music,
   CircleDot,
   ScrollText,
 } from 'lucide-react';
@@ -50,15 +50,16 @@ const NAV_LINKS: Array<{ id: ViewTab; label: string }> = [
   { id: 'duas', label: 'Duas' },
   { id: 'tasbih', label: 'Tasbih' },
   { id: 'qibla', label: 'Qibla' },
+  { id: 'naat', label: 'Naat' },
 ];
 
 const MOBILE_TABS: Array<{ id: ViewTab; label: string; icon: typeof Home }> = [
   { id: 'today', label: 'Today', icon: Home },
   { id: 'prayers', label: 'Prayers', icon: ScrollText },
   { id: 'quran', label: 'Quran', icon: BookOpen },
-  { id: 'ask', label: 'Ask AI', icon: MessageCircle },
   { id: 'duas', label: 'Duas', icon: HandHeart },
   { id: 'tasbih', label: 'Tasbih', icon: CircleDot },
+  { id: 'naat', label: 'Naat', icon: Music },
 ];
 
 export default function App() {
@@ -187,7 +188,7 @@ export default function App() {
           </button>
 
           {/* Zone 2: concise single-line nav links */}
-          <nav className="hidden md:flex items-center gap-6 lg:gap-7" aria-label="Primary navigation">
+          <nav className="hidden md:flex items-center gap-5 lg:gap-6" aria-label="Primary navigation">
             {NAV_LINKS.map((link) => {
               const active = activeTab === link.id;
               return (
@@ -332,7 +333,7 @@ export default function App() {
               onClick={() => handleNavigate('naat')}
               className="hover:text-[#17211E] dark:hover:text-[#ECF0EE] transition-colors"
             >
-              Urdu Naat
+              Naat &amp; Nasheed
             </button>
             <button
               type="button"
