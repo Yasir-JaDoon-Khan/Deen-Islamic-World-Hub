@@ -1,0 +1,361 @@
+import React, { useMemo, useState } from 'react';
+import { Bookmark, Check, Copy, MessageCircle, Search } from 'lucide-react';
+import { CURATED_DUAS, DUA_CATEGORIES } from '../data/islamicData';
+import { BookmarkItem, CompanionMode, DuaItem } from '../types';
+
+interface GeneratedDua {
+  title: string;
+  arabic: string;
+  transliteration: string;
+  translation: string;
+  source: string;
+  reflection: string;
+}
+
+interface DuasViewProps {
+  bookmarks: BookmarkItem[];
+  onToggleBookmark: (item: Omit<BookmarkItem, 'savedAt'>) => void;
+  onAskAi: (prompt: string, mode: CompanionMode) => void;
+}
+
+export const DuasView: React.FC<DuasViewProps> = ({
+  bookmarks,
+  onToggleBookmark,
+  onAskAi,
+}) => {
+  const [category, setCategory] = useState<'All' | DuaItem['category']>('All');
+  const [query, setQuery] = useState('');
+  const [showTranslit, setShowTranslit] = useState(true);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const [situation, setSituation] = useState('');
+  const [aiDua, setAiDua] = useState<GeneratedDua | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return CURATED_DUAS.filter((dua) => {
+      if (category !== 'All' && dua.category !== category) return false;
+      if (!q) return true;
+      return (
+        dua.title.toLowerCase().includes(q) ||
+        dua.translation.toLowerCase().includes(q) ||
+        dua.transliteration.toLowerCase().includes(q) ||
+        dua.category.toLowerCase().includes(q)
+      );
+    });
+  }, [category, query]);
+
+  const handleCopy = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleFindAiDua = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = situation.trim();
+    if (!trimmed || aiLoading) return;
+    setAiLoading(true);
+    setAiError(null);
+    try {
+      const res = await fetch('/api/dua', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ situation: trimmed }),
+      });
+      const data = (await res.json()) as GeneratedDua & { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not generate a dua right now.');
+      }
+      setAiDua(data);
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : 'Unable to reach AI Dua Finder.');
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const isSaved = (id: string) => bookmarks.some((b) => b.id === id);
+
+  return (
+    <div className="animate-fade-in space-y-8">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-black/[0.08] dark:border-white/[0.1] pb-6">
+        <div className="max-w-2xl">
+          <p className="text-xs font-medium text-[#0F5149] dark:text-[#74B8AB] mb-2">
+            Duas & Daily Remembrance
+          </p>
+          <h1 className="font-display text-3xl sm:text-5xl font-semibold tracking-tight text-[#17211E] dark:text-[#ECF0EE]">
+            Written supplications for every moment
+          </h1>
+          <p className="mt-2 text-[15px] text-[#56635F] dark:text-[#98A6A1]">
+            Browse prophetic and Quranic duas, or describe what is on your heart to receive a tailored written prayer.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowTranslit((v) => !v)}
+          className="min-h-[40px] px-4 py-2 rounded-lg border border-black/10 dark:border-white/15 text-xs font-medium text-[#17211E] dark:text-[#ECF0EE] bg-white dark:bg-[#141E1B] self-start md:self-auto whitespace-nowrap shrink-0"
+        >
+          Transliteration {showTranslit ? 'On' : 'Off'}
+        </button>
+      </div>
+
+      {/* AI Personal Dua Finder */}
+      <section className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] p-6 sm:p-8 space-y-5">
+        <div className="space-y-1">
+          <h2 className="font-display text-2xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+            Personal Dua Finder
+          </h2>
+          <p className="text-sm text-[#56635F] dark:text-[#98A6A1]">
+            Describe what you are feeling or facing, and Noor will prepare a written dua with Arabic, transliteration, and meaning.
+          </p>
+        </div>
+
+        <form onSubmit={handleFindAiDua} className="flex flex-col sm:flex-row gap-3">
+          <input
+            type="text"
+            value={situation}
+            onChange={(e) => setSituation(e.target.value)}
+            placeholder="e.g., Nervous before starting a new job, gratitude for family, seeking peace at night"
+            className="flex-1 min-h-[46px] px-4 rounded-xl bg-[#F6F7F5] dark:bg-[#0D1412] border border-black/10 dark:border-white/15 text-sm text-[#17211E] dark:text-[#ECF0EE] placeholder:text-[#56635F]/75 dark:placeholder:text-[#98A6A1]/70 focus:outline-none focus:ring-2 focus:ring-[#0F5149]/35 dark:focus:ring-[#5FA89A]/40"
+          />
+          <button
+            type="submit"
+            disabled={aiLoading || !situation.trim()}
+            className="min-h-[46px] px-6 rounded-xl bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412] text-sm font-semibold transition-colors disabled:opacity-50 whitespace-nowrap shrink-0"
+          >
+            {aiLoading ? 'Preparing dua…' : 'Find a Dua'}
+          </button>
+        </form>
+
+        {aiError && (
+          <p className="text-sm text-[#991B1B] dark:text-[#FCA5A5]">{aiError}</p>
+        )}
+
+        {aiDua && (
+          <div className="pt-5 border-t border-black/[0.08] dark:border-white/[0.1] space-y-4">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs text-[#56635F] dark:text-[#98A6A1] mb-0.5">
+                  AI Recommendation · {aiDua.source}
+                </p>
+                <h3 className="font-display text-2xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+                  {aiDua.title}
+                </h3>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleCopy(
+                      'ai-dua',
+                      `${aiDua.title}\n${aiDua.arabic}\n${aiDua.transliteration}\n${aiDua.translation}`
+                    )
+                  }
+                  aria-label="Copy generated dua"
+                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#56635F] dark:text-[#98A6A1] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724]"
+                >
+                  {copiedId === 'ai-dua' ? (
+                    <Check className="w-4 h-4 text-[#0F5149] dark:text-[#74B8AB]" />
+                  ) : (
+                    <Copy className="w-4 h-4" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onToggleBookmark({
+                      id: `ai-dua-${aiDua.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+                      kind: 'dua',
+                      title: aiDua.title,
+                      arabic: aiDua.arabic,
+                      transliteration: aiDua.transliteration,
+                      content: aiDua.translation,
+                      source: aiDua.source,
+                    })
+                  }
+                  aria-label="Save generated dua"
+                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#56635F] dark:text-[#98A6A1] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724]"
+                >
+                  <Bookmark
+                    className={`w-4 h-4 ${
+                      isSaved(`ai-dua-${aiDua.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`)
+                        ? 'fill-[#967232] text-[#967232] dark:fill-[#C9A45C] dark:text-[#C9A45C]'
+                        : ''
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+            <p
+              dir="rtl"
+              className="font-arabic text-right text-3xl text-[#17211E] dark:text-[#ECF0EE] leading-[2.2]"
+            >
+              {aiDua.arabic}
+            </p>
+            {showTranslit && (
+              <p className="text-[15px] italic text-[#0F5149] dark:text-[#74B8AB]">
+                {aiDua.transliteration}
+              </p>
+            )}
+            <p className="text-[15px] text-[#2A3531] dark:text-[#DCE3E0] leading-relaxed">
+              {aiDua.translation}
+            </p>
+            <p className="text-xs text-[#56635F] dark:text-[#98A6A1] leading-relaxed">
+              {aiDua.reflection}
+            </p>
+          </div>
+        )}
+      </section>
+
+      {/* Search & Category Filters */}
+      <div className="space-y-4">
+        <div className="relative max-w-md">
+          <Search className="w-4 h-4 text-[#56635F] dark:text-[#98A6A1] absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search duas by keyword or meaning…"
+            className="w-full min-h-[42px] pl-10 pr-4 rounded-xl bg-white dark:bg-[#141E1B] border border-black/10 dark:border-white/15 text-sm text-[#17211E] dark:text-[#ECF0EE] placeholder:text-[#56635F]/75 focus:outline-none focus:ring-2 focus:ring-[#0F5149]/30 dark:focus:ring-[#5FA89A]/35"
+          />
+        </div>
+
+        <div className="flex items-center gap-1 p-1 bg-[#EFF2F0] dark:bg-[#1B2724] rounded-xl overflow-x-auto max-w-full">
+          {DUA_CATEGORIES.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setCategory(cat)}
+              className={`min-h-[38px] px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                category === cat
+                  ? 'bg-white dark:bg-[#141E1B] text-[#0F5149] dark:text-[#74B8AB] shadow-xs'
+                  : 'text-[#56635F] dark:text-[#98A6A1] hover:text-[#17211E] dark:hover:text-[#ECF0EE]'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Duas List */}
+      {filtered.length === 0 ? (
+        <div className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] p-12 text-center space-y-3">
+          <p className="font-display text-2xl text-[#17211E] dark:text-[#ECF0EE]">No matching duas found</p>
+          <p className="text-sm text-[#56635F] dark:text-[#98A6A1]">
+            Try another keyword or use the Personal Dua Finder above.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setQuery('');
+              setCategory('All');
+            }}
+            className="min-h-[40px] px-4 py-2 rounded-lg bg-[#EFF2F0] dark:bg-[#1B2724] text-xs font-medium text-[#17211E] dark:text-[#ECF0EE]"
+          >
+            Reset filters
+          </button>
+        </div>
+      ) : (
+        <div className="divide-y divide-black/[0.08] dark:divide-white/[0.1] bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1]">
+          {filtered.map((dua) => {
+            const saved = isSaved(dua.id);
+            const fullCopy = `${dua.title}\n${dua.arabic}\n${dua.transliteration}\n${dua.translation} (${dua.source})`;
+            return (
+              <article key={dua.id} className="p-6 sm:p-8 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2 text-xs text-[#56635F] dark:text-[#98A6A1] mb-1">
+                      <span>{dua.category}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{dua.source}</span>
+                    </div>
+                    <h3 className="font-display text-2xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+                      {dua.title}
+                    </h3>
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(dua.id, fullCopy)}
+                      aria-label={`Copy ${dua.title}`}
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#56635F] dark:text-[#98A6A1] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724]"
+                    >
+                      {copiedId === dua.id ? (
+                        <Check className="w-4 h-4 text-[#0F5149] dark:text-[#74B8AB]" />
+                      ) : (
+                        <Copy className="w-4 h-4" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onToggleBookmark({
+                          id: dua.id,
+                          kind: 'dua',
+                          title: dua.title,
+                          arabic: dua.arabic,
+                          transliteration: dua.transliteration,
+                          content: dua.translation,
+                          source: dua.source,
+                        })
+                      }
+                      aria-label={saved ? 'Remove bookmark' : 'Save dua'}
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#56635F] dark:text-[#98A6A1] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724]"
+                    >
+                      <Bookmark
+                        className={`w-4 h-4 ${
+                          saved ? 'fill-[#967232] text-[#967232] dark:fill-[#C9A45C] dark:text-[#C9A45C]' : ''
+                        }`}
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onAskAi(
+                          `Explain the background and spiritual meaning of this dua (${dua.source}): "${dua.translation}"`,
+                          'dua'
+                        )
+                      }
+                      className="min-h-[40px] px-3 flex items-center gap-1.5 rounded-lg text-xs font-medium text-[#0F5149] dark:text-[#74B8AB] hover:bg-[#E7F0EE] dark:hover:bg-[#5FA89A]/15 whitespace-nowrap shrink-0"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      Explain
+                    </button>
+                  </div>
+                </div>
+
+                <p
+                  dir="rtl"
+                  className="font-arabic text-right text-3xl text-[#17211E] dark:text-[#ECF0EE] leading-[2.2]"
+                >
+                  {dua.arabic}
+                </p>
+
+                {showTranslit && (
+                  <p className="text-[15px] italic text-[#0F5149] dark:text-[#74B8AB]">
+                    {dua.transliteration}
+                  </p>
+                )}
+
+                <p className="text-[15px] text-[#32403C] dark:text-[#CFD7D4] leading-relaxed max-w-3xl">
+                  {dua.translation}
+                </p>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};

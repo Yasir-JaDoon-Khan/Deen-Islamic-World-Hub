@@ -1,0 +1,83 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --canvas: #f6f7f5;
+    --surface: #ffffff;
+    --surface-subtle: #eff2f0;
+    --ink: #17211e;
+    --ink-muted: #56635f;
+    --hairline: rgba(23, 33, 30, 0.09);
+    --accent: #0f5149;
+    --accent-hover: #0b3f39;
+    --accent-soft: #e7f0ee;
+    --brass: #967232;
+  }
+
+  .dark {
+    --canvas: #0d1412;
+    --surface: #141e1b;
+    --surface-subtle: #1b2724;
+    --ink: #ecf0ee;
+    --ink-muted: #98a6a1;
+    --hairline: rgba(236, 240, 238, 0.1);
+    --accent: #5fa89a;
+    --accent-hover: #74b8ab;
+    --accent-soft: rgba(95, 168, 154, 0.14);
+    --brass: #c9a45c;
+  }
+
+  html {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--canvas);
+    color: var(--ink);
+  }
+}
+
+.font-display {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+
+.font-arabic {
+  font-family: 'Amiri', 'Traditional Arabic', serif;
+  line-height: 2.05;
+}
+
+.font-mono-num {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+@keyframes fadeInSoft {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeInSoft 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in {
+    animation: none;
+  }
+}
