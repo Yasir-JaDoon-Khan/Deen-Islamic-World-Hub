@@ -144,6 +144,50 @@ export function formatTime(date: Date): string {
   return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 
+export function toTimeInputValue(date: Date): string {
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+export function applyPrayerAdjustments(
+  base: PrayerTimesResult,
+  baseDate: Date,
+  manualTimes?: Partial<Record<PrayerName, string>>,
+  timeOffsets?: Partial<Record<PrayerName, number>>
+): PrayerTimesResult {
+  const names: PrayerName[] = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+  const result: PrayerTimesResult = { ...base };
+
+  for (const name of names) {
+    const manual = manualTimes?.[name];
+    if (manual && /^\d{1,2}:\d{2}$/.test(manual)) {
+      const [hStr, mStr] = manual.split(':');
+      const h = Number(hStr);
+      const m = Number(mStr);
+      if (Number.isInteger(h) && Number.isInteger(m) && h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+        result[name] = new Date(
+          baseDate.getFullYear(),
+          baseDate.getMonth(),
+          baseDate.getDate(),
+          h,
+          m,
+          0,
+          0
+        );
+        continue;
+      }
+    }
+
+    const offsetMin = timeOffsets?.[name] ?? 0;
+    if (offsetMin !== 0) {
+      result[name] = new Date(base[name].getTime() + offsetMin * 60_000);
+    }
+  }
+
+  return result;
+}
+
 export function formatDateKey(date: Date): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -151,16 +195,67 @@ export function formatDateKey(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+const HIJRI_MONTHS = [
+  'Muharram',
+  'Safar',
+  'Rabi’ al-Awwal',
+  'Rabi’ al-Thani',
+  'Jumada al-Ula',
+  'Jumada al-Thani',
+  'Rajab',
+  'Sha’ban',
+  'Ramadan',
+  'Shawwal',
+  'Dhu al-Qi’dah',
+  'Dhu al-Hijjah',
+];
+
+function computeFallbackHijriDate(date: Date): string {
+  // Kuwaiti/tabular Islamic calendar conversion (deterministic fallback when Intl lacks Islamic calendar data)
+  const jd = Math.floor(julianDate(date.getFullYear(), date.getMonth() + 1, date.getDate()) + 0.5);
+  let l = jd - 1948440 + 10632;
+  const n = Math.floor((l - 1) / 10631);
+  l = l - 10631 * n + 354;
+  const j =
+    Math.floor((10985 - l) / 5316) * Math.floor((50 * l) / 17719) +
+    Math.floor(l / 5670) * Math.floor((43 * l) / 15238);
+  l =
+    l -
+    Math.floor((30 - j) / 15) * Math.floor((17719 * j) / 50) -
+    Math.floor(j / 16) * Math.floor((15238 * j) / 43) +
+    29;
+  const month = Math.floor((24 * l) / 709);
+  const day = l - Math.floor((709 * month) / 24);
+  const year = 30 * n + j - 30;
+  const monthName = HIJRI_MONTHS[Math.max(0, Math.min(11, month - 1))];
+  return `${monthName} ${day}, ${year} AH`;
+}
+
 export function formatHijriDate(date: Date): string {
-  try {
-    return new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    }).format(date);
-  } catch {
-    return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  const locales = ['en-US-u-ca-islamic-umalqura', 'en-US-u-ca-islamic'];
+  for (const locale of locales) {
+    try {
+      const formatter = new Intl.DateTimeFormat(locale, {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
+      const resolvedCalendar = formatter.resolvedOptions().calendar || '';
+      if (!resolvedCalendar.includes('islamic')) {
+        continue;
+      }
+      const parts = formatter.formatToParts(date);
+      const month = parts.find((p) => p.type === 'month')?.value;
+      const day = parts.find((p) => p.type === 'day')?.value;
+      const year = parts.find((p) => p.type === 'year')?.value;
+      if (month && day && year) {
+        return `${month} ${day}, ${year} AH`;
+      }
+    } catch {
+      // Try next locale or fallback algorithm
+    }
   }
+  return computeFallbackHijriDate(date);
 }
 
 export function getNextPrayer(

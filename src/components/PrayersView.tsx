@@ -1,5 +1,14 @@
 import React, { useState } from 'react';
-import { Bookmark, Check, Copy, MessageCircle, CheckCircle2, Circle } from 'lucide-react';
+import {
+  Bookmark,
+  Check,
+  Copy,
+  MessageCircle,
+  CheckCircle2,
+  Circle,
+  Pause,
+  Play,
+} from 'lucide-react';
 import {
   DAILY_PRAYER_GUIDES,
   ESSENTIAL_SURAHS,
@@ -8,8 +17,18 @@ import {
 } from '../data/salahData';
 import { BookmarkItem, CompanionMode, PrayerName, PrayerTimesResult } from '../types';
 import { formatTime } from '../lib/prayerTimes';
+import {
+  getAyatulKursiAudioUrl,
+  getSurahAudioUrl,
+  RECITERS,
+  SurahAudioButton,
+  type ReciterId,
+} from './SurahAudioButton';
+import { PrayerAudioButton } from './PrayerAudioButton';
+import { QuranView } from './QuranView';
+import { UrduNaatView } from './UrduNaatView';
 
-type PrayersSubTab = 'steps' | 'daily' | 'surahs' | 'special';
+type PrayersSubTab = 'steps' | 'daily' | 'surahs' | 'special' | 'quran' | 'naat';
 type ArabicSize = 'sm' | 'md' | 'lg';
 
 interface PrayersViewProps {
@@ -34,6 +53,27 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
   const [showTranslation, setShowTranslation] = useState(true);
   const [arabicSize, setArabicSize] = useState<ArabicSize>('md');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [reciter, setReciter] = useState<ReciterId>('sd.sudais');
+  const [activeAudioSurah, setActiveAudioSurah] = useState<number | null>(null);
+  const [activePrayerAudioId, setActivePrayerAudioId] = useState<string | null>(null);
+  const [autoAdvanceSteps, setAutoAdvanceSteps] = useState(true);
+  const selectedReciterMeta = RECITERS.find((r) => r.id === reciter) ?? RECITERS[0];
+
+  const handleStepEnded = (stepIndex: number) => {
+    if (!autoAdvanceSteps) {
+      setActivePrayerAudioId(null);
+      return;
+    }
+    const nextStep = SALAH_STEPS[stepIndex + 1];
+    if (nextStep) {
+      setActivePrayerAudioId(nextStep.id);
+    } else {
+      setActivePrayerAudioId(null);
+    }
+  };
+
+  const isPlayingSalahSequence =
+    activePrayerAudioId !== null && SALAH_STEPS.some((s) => s.id === activePrayerAudioId);
 
   const arabicClass =
     arabicSize === 'sm'
@@ -123,14 +163,20 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
           [
             { id: 'steps', label: 'Step-by-Step Salah' },
             { id: 'daily', label: '5 Daily Prayers' },
-            { id: 'surahs', label: 'Short Surahs' },
+            { id: 'surahs', label: 'Short Surahs (Audio)' },
             { id: 'special', label: 'Qunoot & Kursi' },
+            { id: 'quran', label: 'Full Quran (114)' },
+            { id: 'naat', label: 'Urdu Naat' },
           ] as Array<{ id: PrayersSubTab; label: string }>
         ).map((tab) => (
           <button
             key={tab.id}
             type="button"
-            onClick={() => setSubTab(tab.id)}
+            onClick={() => {
+              setActiveAudioSurah(null);
+              setActivePrayerAudioId(null);
+              setSubTab(tab.id);
+            }}
             className={`min-h-[40px] px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
               subTab === tab.id
                 ? 'bg-white dark:bg-[#141E1B] text-[#0F5149] dark:text-[#74B8AB] shadow-xs'
@@ -144,11 +190,84 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
 
       {/* Step-by-Step Salah */}
       {subTab === 'steps' && (
-        <div className="divide-y divide-black/[0.08] dark:divide-white/[0.1] bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1]">
-          {SALAH_STEPS.map((step) => {
-            const saved = isSaved(step.id);
-            const fullCopy = `${step.title}\n${step.arabic}\n${step.transliteration}\n${step.translation}`;
-            return (
+        <div className="space-y-4">
+          <div className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] px-5 py-4 space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <p className="text-sm font-medium text-[#17211E] dark:text-[#ECF0EE]">
+                  Prayer Way Audio Guide · Imam-e-Kaaba Recitation
+                </p>
+                <p className="text-xs text-[#56635F] dark:text-[#98A6A1]">
+                  Listen to Al-Fatihah in {selectedReciterMeta.label}’s voice, and every Salah step at 0.8× slow speed to learn clearly.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setAutoAdvanceSteps((v) => !v)}
+                  className={`min-h-[36px] px-3 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    autoAdvanceSteps
+                      ? 'bg-[#E7F0EE] dark:bg-[#5FA89A]/15 border-[#0F5149]/25 dark:border-[#5FA89A]/35 text-[#0F5149] dark:text-[#74B8AB]'
+                      : 'bg-transparent border-black/10 dark:border-white/15 text-[#56635F] dark:text-[#98A6A1]'
+                  }`}
+                >
+                  Auto-next {autoAdvanceSteps ? 'On' : 'Off'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveAudioSurah(null);
+                    setActivePrayerAudioId(isPlayingSalahSequence ? null : SALAH_STEPS[0].id);
+                  }}
+                  className="min-h-[36px] px-4 rounded-lg text-xs font-semibold bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {isPlayingSalahSequence ? (
+                    <>
+                      <Pause className="w-3.5 h-3.5 fill-current" />
+                      Stop audio
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-3.5 h-3.5 fill-current" />
+                      Play steps 01–12
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-black/[0.06] dark:border-white/[0.08]">
+              <span className="text-[11px] font-medium text-[#56635F] dark:text-[#98A6A1] shrink-0">
+                Imam-e-Kaaba / Qari voice:
+              </span>
+              <div className="flex items-center gap-1 p-1 bg-[#EFF2F0] dark:bg-[#1B2724] rounded-lg overflow-x-auto max-w-full">
+                {RECITERS.map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    title={r.label}
+                    onClick={() => {
+                      setActivePrayerAudioId(null);
+                      setReciter(r.id);
+                    }}
+                    className={`min-h-[30px] px-2.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      reciter === r.id
+                        ? 'bg-white dark:bg-[#141E1B] text-[#0F5149] dark:text-[#74B8AB] shadow-xs'
+                        : 'text-[#56635F] dark:text-[#98A6A1]'
+                    }`}
+                  >
+                    {r.shortLabel}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="divide-y divide-black/[0.08] dark:divide-white/[0.1] bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1]">
+            {SALAH_STEPS.map((step, stepIndex) => {
+              const saved = isSaved(step.id);
+              const fullCopy = `${step.title}\n${step.arabic}\n${step.transliteration}\n${step.translation}`;
+              return (
               <article key={step.id} className="p-6 sm:p-8 space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                   <div>
@@ -243,10 +362,36 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                       {step.note}
                     </p>
                   )}
+                  {step.id === 'fatihah' ? (
+                    <PrayerAudioButton
+                      id={step.id}
+                      label={`Al-Fatihah (${selectedReciterMeta.shortLabel})`}
+                      audioUrl={getSurahAudioUrl(1, reciter)}
+                      activeId={activePrayerAudioId}
+                      onActivate={(nextId) => {
+                        setActiveAudioSurah(null);
+                        setActivePrayerAudioId(nextId);
+                      }}
+                      onEnded={() => handleStepEnded(stepIndex)}
+                    />
+                  ) : (
+                    <PrayerAudioButton
+                      id={step.id}
+                      label={`Step ${step.stepNumber}`}
+                      arabicText={step.arabic}
+                      activeId={activePrayerAudioId}
+                      onActivate={(nextId) => {
+                        setActiveAudioSurah(null);
+                        setActivePrayerAudioId(nextId);
+                      }}
+                      onEnded={() => handleStepEnded(stepIndex)}
+                    />
+                  )}
                 </div>
               </article>
             );
           })}
+          </div>
         </div>
       )}
 
@@ -345,12 +490,36 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
 
       {/* Short Surahs for Prayer */}
       {subTab === 'surahs' && (
-        <div className="divide-y divide-black/[0.08] dark:divide-white/[0.1] bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1]">
-          {ESSENTIAL_SURAHS.map((surah) => {
-            const saved = isSaved(surah.id);
-            const fullCopy = `${surah.name} (${surah.number})\n${surah.arabic}\n${surah.transliteration}\n${surah.translation}`;
-            return (
-              <article key={surah.id} className="p-6 sm:p-8 space-y-5">
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-[#56635F] dark:text-[#98A6A1]">
+              Imam-e-Kaaba &amp; Qari audio for Short Surahs
+            </p>
+            <div className="flex items-center gap-1 p-1 bg-[#EFF2F0] dark:bg-[#1B2724] rounded-lg overflow-x-auto max-w-full">
+              {RECITERS.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  title={r.label}
+                  onClick={() => setReciter(r.id)}
+                  className={`min-h-[32px] px-3 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    reciter === r.id
+                      ? 'bg-white dark:bg-[#141E1B] text-[#0F5149] dark:text-[#74B8AB] shadow-xs'
+                      : 'text-[#56635F] dark:text-[#98A6A1]'
+                  }`}
+                >
+                  {r.shortLabel}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="divide-y divide-black/[0.08] dark:divide-white/[0.1] bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1]">
+            {ESSENTIAL_SURAHS.map((surah) => {
+              const saved = isSaved(surah.id);
+              const fullCopy = `${surah.name} (${surah.number})\n${surah.arabic}\n${surah.transliteration}\n${surah.translation}`;
+              return (
+                <article key={surah.id} className="p-6 sm:p-8 space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2 text-xs text-[#56635F] dark:text-[#98A6A1] mb-1">
@@ -439,16 +608,63 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                   <p className="pt-1 text-xs text-[#56635F] dark:text-[#98A6A1]">
                     {surah.usageNote}
                   </p>
+                  <SurahAudioButton
+                    surahNumber={Number(surah.number)}
+                    label={surah.name.replace(/^Surah\s+/, '')}
+                    reciter={reciter}
+                    activeSurah={activeAudioSurah}
+                    onActivate={setActiveAudioSurah}
+                  />
                 </div>
               </article>
             );
           })}
+          </div>
         </div>
       )}
 
+      {/* Full Quran (All 114 Surahs) with Audio */}
+      {subTab === 'quran' && (
+        <QuranView
+          bookmarks={bookmarks}
+          onToggleBookmark={onToggleBookmark}
+          onAskAi={onAskAi}
+        />
+      )}
+
+      {/* Urdu Naat & Hamd */}
+      {subTab === 'naat' && <UrduNaatView />}
+
       {/* Dua Qunoot, Ayatul Kursi & Post-Salah */}
       {subTab === 'special' && (
-        <div className="divide-y divide-black/[0.08] dark:divide-white/[0.1] bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1]">
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-[#56635F] dark:text-[#98A6A1]">
+              Imam-e-Kaaba voice for Ayatul Kursi
+            </p>
+            <div className="flex items-center gap-1 p-1 bg-[#EFF2F0] dark:bg-[#1B2724] rounded-lg overflow-x-auto max-w-full">
+              {RECITERS.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  title={r.label}
+                  onClick={() => {
+                    setActivePrayerAudioId(null);
+                    setReciter(r.id);
+                  }}
+                  className={`min-h-[30px] px-2.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    reciter === r.id
+                      ? 'bg-white dark:bg-[#141E1B] text-[#0F5149] dark:text-[#74B8AB] shadow-xs'
+                      : 'text-[#56635F] dark:text-[#98A6A1]'
+                  }`}
+                >
+                  {r.shortLabel}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="divide-y divide-black/[0.08] dark:divide-white/[0.1] bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1]">
           {SPECIAL_WRITTEN_PRAYERS.map((item) => {
             const saved = isSaved(item.id);
             const fullCopy = `${item.title}\n${item.arabic}\n${item.transliteration}\n${item.translation}`;
@@ -540,10 +756,38 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                       {item.note}
                     </p>
                   )}
+                  {item.id === 'ayatul-kursi' ? (
+                    <PrayerAudioButton
+                      id={item.id}
+                      label={`Ayatul Kursi (${selectedReciterMeta.shortLabel})`}
+                      audioUrl={getAyatulKursiAudioUrl(reciter)}
+                      activeId={activePrayerAudioId}
+                      onActivate={(nextId) => {
+                        setActiveAudioSurah(null);
+                        setActivePrayerAudioId(nextId);
+                      }}
+                    />
+                  ) : (
+                    <PrayerAudioButton
+                      id={item.id}
+                      label={item.id === 'dua-qunoot' ? 'Dua Qunoot' : 'Tasbih Fatimah'}
+                      arabicText={
+                        item.id === 'post-salah-tasbih'
+                          ? 'أَسْتَغْفِرُ اللَّهَ. سُبْحَانَ اللَّهِ. الْحَمْدُ لِلَّهِ. اللَّهُ أَكْبَرُ.'
+                          : item.arabic
+                      }
+                      activeId={activePrayerAudioId}
+                      onActivate={(nextId) => {
+                        setActiveAudioSurah(null);
+                        setActivePrayerAudioId(nextId);
+                      }}
+                    />
+                  )}
                 </div>
               </article>
             );
           })}
+          </div>
         </div>
       )}
     </div>

@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import crypto from 'crypto';
 import express, { type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -10,8 +11,12 @@ const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
 const MODEL_NAME = 'gemini-helium';
+const TTS_MODEL_NAME = 'gemini-3.8-flash-lite-tts';
+const MAX_TTS_CACHE = 64;
 
 let aiClient: GoogleGenAI | null = null;
+let audioAiClient: GoogleGenAI | null = null;
+const ttsCache = new Map<string, Buffer>();
 
 function getAiClient(): GoogleGenAI {
   if (!aiClient) {
@@ -21,6 +26,18 @@ function getAiClient(): GoogleGenAI {
     });
   }
   return aiClient;
+}
+
+function getAudioAiClient(): GoogleGenAI {
+  if (!audioAiClient) {
+    // TTS requires v1beta (SDK 3.0+ defaults to v1).
+    audioAiClient = new GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY,
+      apiVersion: 'v1beta',
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    });
+  }
+  return audioAiClient;
 }
 
 type CompanionMode = 'general' | 'quran' | 'dua' | 'fiqh' | 'history';
@@ -239,6 +256,83 @@ async function startServer() {
       });
 
       res.json({ reflection: interaction.output_text?.trim() || '' });
+    } catch (error) {
+      const details = getApiErrorDetails(error);
+      res.status(details.status).json({ error: details.message });
+    }
+  });
+
+  app.post('/api/tts', async (req: Request, res: Response) => {
+    if (!ensureApiKey(res)) return;
+
+    const { text } = req.body as { text?: string };
+    const cleanText =
+      typeof text === 'string'
+        ? text
+            .replace(/۝/g, '، ')
+            .replace(/\([^)]*\)/g, '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, 1400)
+        : '';
+
+    if (!cleanText) {
+      res.status(400).json({ error: 'Arabic prayer text is required for audio.' });
+      return;
+    }
+
+    const cacheKey = crypto.createHash('sha256').update(`${TTS_MODEL_NAME}|ar|Charon|${cleanText}`).digest('hex');
+    const cached = ttsCache.get(cacheKey);
+    if (cached) {
+      res.setHeader('Content-Type', 'audio/wav');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.send(cached);
+      return;
+    }
+
+    try {
+      const interaction = await getAudioAiClient().interactions.create({
+        model: TTS_MODEL_NAME,
+        input: [
+          {
+            type: 'text',
+            text: cleanText,
+            annotations: [
+              {
+                type: 'speech_metadata',
+                style: 'Calm, slow, respectful Classical Arabic pronunciation for teaching daily Islamic prayer (Salah) clearly word by word',
+              },
+            ],
+          },
+        ],
+        response_format: { type: 'audio' },
+        generation_config: {
+          speech_config: [
+            {
+              language: 'ar-SA',
+              voice: 'Charon',
+            },
+          ],
+        },
+        store: false,
+      });
+
+      const audioData = interaction.output_audio?.data;
+      if (!audioData) {
+        res.status(502).json({ error: 'Audio could not be generated. Please try again.' });
+        return;
+      }
+
+      const wavBuffer = Buffer.from(audioData, 'base64');
+      if (ttsCache.size >= MAX_TTS_CACHE) {
+        const oldestKey = ttsCache.keys().next().value;
+        if (oldestKey) ttsCache.delete(oldestKey);
+      }
+      ttsCache.set(cacheKey, wavBuffer);
+
+      res.setHeader('Content-Type', 'audio/wav');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.send(wavBuffer);
     } catch (error) {
       const details = getApiErrorDetails(error);
       res.status(details.status).json({ error: details.message });

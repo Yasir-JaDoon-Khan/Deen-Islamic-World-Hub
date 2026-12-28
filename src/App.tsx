@@ -8,6 +8,7 @@ import {
   Sun,
   MessageCircle,
   CircleDot,
+  ScrollText,
 } from 'lucide-react';
 import {
   BookmarkItem,
@@ -19,7 +20,7 @@ import {
   ViewTab,
 } from './types';
 import { DAILY_VERSES } from './data/islamicData';
-import { calculatePrayerTimes, formatDateKey } from './lib/prayerTimes';
+import { applyPrayerAdjustments, calculatePrayerTimes, formatDateKey } from './lib/prayerTimes';
 import {
   loadBookmarks,
   loadPrayerLog,
@@ -34,6 +35,8 @@ import {
 } from './lib/storage';
 import { TodayView } from './components/TodayView';
 import { PrayersView } from './components/PrayersView';
+import { QuranView } from './components/QuranView';
+import { UrduNaatView } from './components/UrduNaatView';
 import { AskAiView } from './components/AskAiView';
 import { DuasView } from './components/DuasView';
 import { TasbihView } from './components/TasbihView';
@@ -43,6 +46,7 @@ import { SavedView } from './components/SavedView';
 const NAV_LINKS: Array<{ id: ViewTab; label: string }> = [
   { id: 'today', label: 'Today' },
   { id: 'prayers', label: 'Prayers' },
+  { id: 'quran', label: 'Quran' },
   { id: 'duas', label: 'Duas' },
   { id: 'tasbih', label: 'Tasbih' },
   { id: 'qibla', label: 'Qibla' },
@@ -50,7 +54,8 @@ const NAV_LINKS: Array<{ id: ViewTab; label: string }> = [
 
 const MOBILE_TABS: Array<{ id: ViewTab; label: string; icon: typeof Home }> = [
   { id: 'today', label: 'Today', icon: Home },
-  { id: 'prayers', label: 'Prayers', icon: BookOpen },
+  { id: 'prayers', label: 'Prayers', icon: ScrollText },
+  { id: 'quran', label: 'Quran', icon: BookOpen },
   { id: 'ask', label: 'Ask AI', icon: MessageCircle },
   { id: 'duas', label: 'Duas', icon: HandHeart },
   { id: 'tasbih', label: 'Tasbih', icon: CircleDot },
@@ -72,9 +77,9 @@ export default function App() {
   const [chatMode, setChatMode] = useState<CompanionMode>('general');
   const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
 
-  // Sync live clock every second for next-prayer countdown
+  // Keep date/next-prayer state fresh without re-rendering the entire app every second
   useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 1000);
+    const id = window.setInterval(() => setNow(new Date()), 30000);
     return () => window.clearInterval(id);
   }, []);
 
@@ -107,19 +112,18 @@ export default function App() {
     [prayerLog, dateKey]
   );
 
-  const prayerTimes = useMemo(
-    () =>
-      calculatePrayerTimes(
-        now,
-        preferences.location.lat,
-        preferences.location.lng,
-        preferences.location.tzOffset,
-        preferences.method,
-        preferences.asrJuristic
-      ),
+  const prayerTimes = useMemo(() => {
+    const base = calculatePrayerTimes(
+      now,
+      preferences.location.lat,
+      preferences.location.lng,
+      preferences.location.tzOffset,
+      preferences.method,
+      preferences.asrJuristic
+    );
+    return applyPrayerAdjustments(base, now, preferences.manualTimes, preferences.timeOffsets);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dateKey, preferences]
-  );
+  }, [dateKey, preferences]);
 
   const dailyVerse = useMemo(() => {
     const start = new Date(now.getFullYear(), 0, 0);
@@ -182,8 +186,8 @@ export default function App() {
             Noor
           </button>
 
-          {/* Zone 2: 5 concise single-line nav links */}
-          <nav className="hidden md:flex items-center gap-7" aria-label="Primary navigation">
+          {/* Zone 2: concise single-line nav links */}
+          <nav className="hidden md:flex items-center gap-6 lg:gap-7" aria-label="Primary navigation">
             {NAV_LINKS.map((link) => {
               const active = activeTab === link.id;
               return (
@@ -223,7 +227,8 @@ export default function App() {
         {activeTab === 'today' && (
           <TodayView
             now={now}
-            location={preferences.location}
+            preferences={preferences}
+            setPreferences={setPreferences}
             prayerTimes={prayerTimes}
             completedPrayers={todayCompleted}
             onTogglePrayer={handleTogglePrayer}
@@ -245,6 +250,16 @@ export default function App() {
             onAskAi={handleAskAi}
           />
         )}
+
+        {activeTab === 'quran' && (
+          <QuranView
+            bookmarks={bookmarks}
+            onToggleBookmark={handleToggleBookmark}
+            onAskAi={handleAskAi}
+          />
+        )}
+
+        {activeTab === 'naat' && <UrduNaatView />}
 
         {activeTab === 'ask' && (
           <AskAiView
@@ -307,6 +322,20 @@ export default function App() {
             </button>
             <button
               type="button"
+              onClick={() => handleNavigate('quran')}
+              className="hover:text-[#17211E] dark:hover:text-[#ECF0EE] transition-colors"
+            >
+              Quran Audio
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavigate('naat')}
+              className="hover:text-[#17211E] dark:hover:text-[#ECF0EE] transition-colors"
+            >
+              Urdu Naat
+            </button>
+            <button
+              type="button"
               onClick={() => handleNavigate('qibla')}
               className="hover:text-[#17211E] dark:hover:text-[#ECF0EE] transition-colors inline-flex items-center gap-1"
             >
@@ -335,7 +364,7 @@ export default function App() {
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/95 dark:bg-[#141E1B]/95 backdrop-blur-md border-t border-black/[0.08] dark:border-white/[0.1] grid grid-cols-5"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/95 dark:bg-[#141E1B]/95 backdrop-blur-md border-t border-black/[0.08] dark:border-white/[0.1] grid grid-cols-6"
       >
         {MOBILE_TABS.map((tab) => {
           const Icon = tab.icon;
@@ -345,14 +374,14 @@ export default function App() {
               key={tab.id}
               type="button"
               onClick={() => handleNavigate(tab.id)}
-              className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors ${
+              className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-0.5 transition-colors ${
                 active
                   ? 'text-[#0F5149] dark:text-[#74B8AB]'
                   : 'text-[#56635F] dark:text-[#98A6A1]'
               }`}
             >
-              <Icon className="w-5 h-5" />
-              <span className="text-[11px] font-medium whitespace-nowrap">{tab.label}</span>
+              <Icon className="w-[18px] h-[18px]" />
+              <span className="text-[10px] font-medium whitespace-nowrap">{tab.label}</span>
             </button>
           );
         })}

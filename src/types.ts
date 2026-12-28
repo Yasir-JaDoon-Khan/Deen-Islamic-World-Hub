@@ -1,4 +1,4 @@
-export type ViewTab = 'today' | 'prayers' | 'ask' | 'duas' | 'tasbih' | 'qibla' | 'saved';
+export type ViewTab = 'today' | 'prayers' | 'quran' | 'naat' | 'ask' | 'duas' | 'tasbih' | 'qibla' | 'saved';
 
 export type CompanionMode = 'general' | 'quran' | 'dua' | 'fiqh' | 'history';
 
@@ -85,6 +85,8 @@ export interface PrayerPreferences {
   location: CityLocation;
   method: CalculationMethodId;
   asrJuristic: AsrJuristic;
+  manualTimes?: Partial<Record<PrayerName, string>>;
+  timeOffsets?: Partial<Record<PrayerName, number>>;
 }
 
 export interface TasbihState {

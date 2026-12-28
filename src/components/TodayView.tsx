@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Bookmark,
@@ -8,12 +8,14 @@ import {
   Compass,
   MapPin,
   MessageCircle,
+  RotateCcw,
+  SlidersHorizontal,
 } from 'lucide-react';
 import {
   BookmarkItem,
-  CityLocation,
   CompanionMode,
   PrayerName,
+  PrayerPreferences,
   PrayerTimesResult,
   QuranVerse,
   ViewTab,
@@ -23,18 +25,38 @@ import {
   formatHijriDate,
   formatTime,
   getNextPrayer,
+  toTimeInputValue,
 } from '../lib/prayerTimes';
 import { SALAH_STEPS } from '../data/salahData';
+import { LocationPicker } from './LocationPicker';
+import heroCourtyardImg from '../assets/images/hero_courtyard_1798453514305.jpg';
+import quranDeskImg from '../assets/images/quran_desk_1798453514611.jpg';
+import geometricDetailImg from '../assets/images/geometric_detail_1798453514901.jpg';
 
-const HERO_IMG = '/src/assets/images/hero_courtyard_1798453514305.jpg';
-const QURAN_IMG = '/src/assets/images/quran_desk_1798453514611.jpg';
-const GEOMETRIC_IMG = '/src/assets/images/geometric_detail_1798453514901.jpg';
+const HERO_IMG = heroCourtyardImg;
+const QURAN_IMG = quranDeskImg;
+const GEOMETRIC_IMG = geometricDetailImg;
 
 const PRAYER_ORDER: PrayerName[] = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 
+const LiveCountdown: React.FC<{ prayerTimes: PrayerTimesResult }> = ({ prayerTimes }) => {
+  const [tick, setTick] = useState<Date>(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setTick(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  const next = getNextPrayer(prayerTimes, tick);
+  return (
+    <p className="font-mono-num text-3xl sm:text-4xl font-medium tracking-tight tabular-nums">
+      {formatCountdown(next.remainingMs)}
+    </p>
+  );
+};
+
 interface TodayViewProps {
   now: Date;
-  location: CityLocation;
+  preferences: PrayerPreferences;
+  setPreferences: React.Dispatch<React.SetStateAction<PrayerPreferences>>;
   prayerTimes: PrayerTimesResult;
   completedPrayers: Record<PrayerName, boolean>;
   onTogglePrayer: (name: PrayerName) => void;
@@ -47,7 +69,8 @@ interface TodayViewProps {
 
 export const TodayView: React.FC<TodayViewProps> = ({
   now,
-  location,
+  preferences,
+  setPreferences,
   prayerTimes,
   completedPrayers,
   onTogglePrayer,
@@ -57,7 +80,79 @@ export const TodayView: React.FC<TodayViewProps> = ({
   onNavigate,
   onAskAi,
 }) => {
+  const { location, manualTimes, timeOffsets } = preferences;
+  const [editingTimes, setEditingTimes] = useState(false);
+  const [showLocationPicker, setShowLocationPicker] = useState(false);
   const [quickQuestion, setQuickQuestion] = useState('');
+
+  const hasCustomTimes =
+    Object.values(manualTimes || {}).some(Boolean) ||
+    Object.values(timeOffsets || {}).some((v) => (v ?? 0) !== 0);
+
+  const handleSetManualTime = (name: PrayerName, value: string) => {
+    if (!value) return;
+    setPreferences((prev) => {
+      const nextManual = { ...(prev.manualTimes || {}), [name]: value };
+      const nextOffsets = { ...(prev.timeOffsets || {}) };
+      delete nextOffsets[name];
+      return { ...prev, manualTimes: nextManual, timeOffsets: nextOffsets };
+    });
+  };
+
+  const handleNudgeMinutes = (name: PrayerName, delta: number) => {
+    setPreferences((prev) => {
+      const currentManual = prev.manualTimes?.[name];
+      if (currentManual && /^\d{1,2}:\d{2}$/.test(currentManual)) {
+        const [h, m] = currentManual.split(':').map(Number);
+        const total = (h * 60 + m + delta + 1440) % 1440;
+        const nh = String(Math.floor(total / 60)).padStart(2, '0');
+        const nm = String(total % 60).padStart(2, '0');
+        return {
+          ...prev,
+          manualTimes: { ...(prev.manualTimes || {}), [name]: `${nh}:${nm}` },
+        };
+      }
+      const nextOffset = (prev.timeOffsets?.[name] ?? 0) + delta;
+      return {
+        ...prev,
+        timeOffsets: { ...(prev.timeOffsets || {}), [name]: nextOffset },
+      };
+    });
+  };
+
+  const handleNudgeAllMinutes = (delta: number) => {
+    setPreferences((prev) => {
+      const nextManual = { ...(prev.manualTimes || {}) };
+      const nextOffsets = { ...(prev.timeOffsets || {}) };
+      for (const name of PRAYER_ORDER) {
+        const currentManual = nextManual[name];
+        if (currentManual && /^\d{1,2}:\d{2}$/.test(currentManual)) {
+          const [h, m] = currentManual.split(':').map(Number);
+          const total = (h * 60 + m + delta + 1440) % 1440;
+          const nh = String(Math.floor(total / 60)).padStart(2, '0');
+          const nm = String(total % 60).padStart(2, '0');
+          nextManual[name] = `${nh}:${nm}`;
+        } else {
+          nextOffsets[name] = (nextOffsets[name] ?? 0) + delta;
+        }
+      }
+      return { ...prev, manualTimes: nextManual, timeOffsets: nextOffsets };
+    });
+  };
+
+  const handleResetPrayerTime = (name: PrayerName) => {
+    setPreferences((prev) => {
+      const nextManual = { ...(prev.manualTimes || {}) };
+      const nextOffsets = { ...(prev.timeOffsets || {}) };
+      delete nextManual[name];
+      delete nextOffsets[name];
+      return { ...prev, manualTimes: nextManual, timeOffsets: nextOffsets };
+    });
+  };
+
+  const handleResetAllTimes = () => {
+    setPreferences((prev) => ({ ...prev, manualTimes: {}, timeOffsets: {} }));
+  };
   const [reflection, setReflection] = useState<string | null>(null);
   const [reflectLoading, setReflectLoading] = useState(false);
   const [reflectError, setReflectError] = useState<string | null>(null);
@@ -138,11 +233,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
               <span aria-hidden="true">·</span>
               <button
                 type="button"
-                onClick={() => onNavigate('qibla')}
+                onClick={() => setShowLocationPicker((v) => !v)}
                 className="inline-flex items-center gap-1 hover:text-white underline-offset-4 hover:underline transition-colors"
               >
                 <MapPin className="w-3.5 h-3.5" />
-                {location.name}
+                {location.name}, {location.country}
               </button>
             </div>
             <h1 className="font-display text-3xl sm:text-5xl font-semibold text-white tracking-tight leading-[1.1] text-balance">
@@ -172,9 +267,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <p className="text-xs text-white/75">
               Next prayer · {nextPrayer.name} at {formatTime(nextPrayer.time)}
             </p>
-            <p className="font-mono-num text-3xl sm:text-4xl font-medium tracking-tight tabular-nums">
-              {formatCountdown(nextPrayer.remainingMs)}
-            </p>
+            <LiveCountdown prayerTimes={prayerTimes} />
             <p className="text-xs text-white/70 tabular-nums">
               {completedCount} of 5 prayers logged today
             </p>
@@ -184,29 +277,181 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
       {/* Daily 5 Prayers Row */}
       <section className="space-y-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
               Today’s Prayers
             </h2>
             <p className="text-sm text-[#56635F] dark:text-[#98A6A1]">
-              Tap any prayer to mark it completed, or open the full written Salah guide.
+              Tap any prayer to mark it completed, or adjust times to match your local masjid.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('qibla')}
-            className="text-sm font-medium text-[#0F5149] dark:text-[#74B8AB] hover:underline underline-offset-4 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
-          >
-            Times & Qibla
-            <ArrowRight className="w-4 h-4" />
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            {hasCustomTimes && (
+              <button
+                type="button"
+                onClick={handleResetAllTimes}
+                className="min-h-[38px] px-3 rounded-lg text-xs font-medium text-[#56635F] dark:text-[#98A6A1] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Reset all
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowLocationPicker((v) => !v)}
+              className={`min-h-[38px] px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                showLocationPicker
+                  ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412]'
+                  : 'bg-[#E7F0EE] dark:bg-[#5FA89A]/15 text-[#0F5149] dark:text-[#74B8AB]'
+              }`}
+            >
+              <MapPin className="w-3.5 h-3.5" />
+              {showLocationPicker ? 'Close city' : 'Change city'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditingTimes((v) => !v)}
+              className={`min-h-[38px] px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                editingTimes
+                  ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412]'
+                  : 'bg-[#E7F0EE] dark:bg-[#5FA89A]/15 text-[#0F5149] dark:text-[#74B8AB]'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              {editingTimes ? 'Done' : 'Change times'}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('qibla')}
+              className="text-sm font-medium text-[#0F5149] dark:text-[#74B8AB] hover:underline underline-offset-4 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+            >
+              Qibla
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+        {showLocationPicker && (
+          <div className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] p-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-[#56635F] dark:text-[#98A6A1]">
+                Choose your city across all Muslim countries &amp; Pakistan
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowLocationPicker(false)}
+                className="text-xs font-medium text-[#0F5149] dark:text-[#74B8AB] hover:underline"
+              >
+                Done
+              </button>
+            </div>
+            <LocationPicker
+              defaultOpen
+              selected={location}
+              onSelect={(loc) => {
+                setPreferences((prev) => ({
+                  ...prev,
+                  location: loc,
+                  method: loc.country === 'Pakistan' ? 'KARACHI' : prev.method,
+                  asrJuristic: loc.country === 'Pakistan' ? 'HANAFI' : prev.asrJuristic,
+                }));
+                setShowLocationPicker(false);
+              }}
+            />
+          </div>
+        )}
+
+        {editingTimes && (
+          <div className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#56635F] dark:text-[#98A6A1]">
+              Shift all prayers
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[-30, -15, 15, 30].map((delta) => (
+                <button
+                  key={delta}
+                  type="button"
+                  onClick={() => handleNudgeAllMinutes(delta)}
+                  className="min-h-[34px] px-3 rounded-lg border border-black/10 dark:border-white/15 bg-[#F6F7F5] dark:bg-[#0D1412] text-xs font-mono-num text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#E7F0EE] dark:hover:bg-[#5FA89A]/15 hover:text-[#0F5149] dark:hover:text-[#74B8AB] transition-colors whitespace-nowrap shrink-0"
+                >
+                  {delta > 0 ? `+${delta}m` : `${delta}m`}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className={`grid gap-3 sm:gap-4 ${editingTimes ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-5' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'}`}>
           {PRAYER_ORDER.map((name) => {
             const done = !!completedPrayers[name];
             const isNext = nextPrayer.name === name;
+            const hasManual = Boolean(manualTimes?.[name]);
+            const offsetMin = timeOffsets?.[name] ?? 0;
+            const isCustomized = hasManual || offsetMin !== 0;
+
+            if (editingTimes) {
+              return (
+                <div
+                  key={name}
+                  className="p-4 rounded-2xl border bg-white dark:bg-[#141E1B] border-black/[0.1] dark:border-white/[0.14] flex flex-col gap-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+                      {name}
+                    </span>
+                    {isCustomized && (
+                      <button
+                        type="button"
+                        onClick={() => handleResetPrayerTime(name)}
+                        aria-label={`Reset ${name} time`}
+                        className="min-h-[28px] min-w-[28px] flex items-center justify-center rounded-md text-[#56635F] dark:text-[#98A6A1] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724]"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="time"
+                    value={toTimeInputValue(prayerTimes[name])}
+                    onChange={(e) => handleSetManualTime(name, e.target.value)}
+                    aria-label={`${name} time`}
+                    className="w-full min-h-[38px] px-2.5 rounded-lg bg-[#F6F7F5] dark:bg-[#0D1412] border border-black/15 dark:border-white/20 text-sm font-mono-num text-[#17211E] dark:text-[#ECF0EE] focus:outline-none focus:ring-2 focus:ring-[#0F5149]/35"
+                  />
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleNudgeMinutes(name, -30)}
+                      className="min-h-[32px] rounded-lg border border-black/10 dark:border-white/15 text-xs font-mono-num text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724]"
+                    >
+                      -30m
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleNudgeMinutes(name, 30)}
+                      className="min-h-[32px] rounded-lg border border-black/10 dark:border-white/15 text-xs font-mono-num text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724]"
+                    >
+                      +30m
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleNudgeMinutes(name, -1)}
+                      className="min-h-[32px] rounded-lg border border-black/10 dark:border-white/15 text-xs font-mono-num text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724]"
+                    >
+                      -1m
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleNudgeMinutes(name, 1)}
+                      className="min-h-[32px] rounded-lg border border-black/10 dark:border-white/15 text-xs font-mono-num text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724]"
+                    >
+                      +1m
+                    </button>
+                  </div>
+                </div>
+              );
+            }
+
             return (
               <button
                 key={name}
@@ -439,7 +684,37 @@ export const TodayView: React.FC<TodayViewProps> = ({
       </section>
 
       {/* Secondary Quick Links Row */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-6 border-t border-black/[0.08] dark:border-white/[0.1] pt-8">
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 border-t border-black/[0.08] dark:border-white/[0.1] pt-8">
+        <button
+          type="button"
+          onClick={() => onNavigate('quran')}
+          className="text-left group space-y-1.5"
+        >
+          <p className="text-xs text-[#0F5149] dark:text-[#74B8AB] font-medium">Quran &amp; Audio</p>
+          <h3 className="font-display text-2xl font-semibold text-[#17211E] dark:text-[#ECF0EE] group-hover:text-[#0F5149] dark:group-hover:text-[#74B8AB] transition-colors flex items-center gap-2">
+            All 114 Surahs
+            <ArrowRight className="w-4 h-4 opacity-60 group-hover:translate-x-0.5 transition-transform" />
+          </h3>
+          <p className="text-sm text-[#56635F] dark:text-[#98A6A1]">
+            Imam-e-Kaaba recitations (Sudais, Shuraim, Al-Muaiqly) plus Alafasy &amp; Abdul Basit.
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate('naat')}
+          className="text-left group space-y-1.5"
+        >
+          <p className="text-xs text-[#0F5149] dark:text-[#74B8AB] font-medium">Audio Recitation</p>
+          <h3 className="font-display text-2xl font-semibold text-[#17211E] dark:text-[#ECF0EE] group-hover:text-[#0F5149] dark:group-hover:text-[#74B8AB] transition-colors flex items-center gap-2">
+            Urdu Naat
+            <ArrowRight className="w-4 h-4 opacity-60 group-hover:translate-x-0.5 transition-transform" />
+          </h3>
+          <p className="text-sm text-[#56635F] dark:text-[#98A6A1]">
+            Stream 11 classic Urdu Naat and Hamd recitations with continuous playback.
+          </p>
+        </button>
+
         <button
           type="button"
           onClick={() => onNavigate('duas')}

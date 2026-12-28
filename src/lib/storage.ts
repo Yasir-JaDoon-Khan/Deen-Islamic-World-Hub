@@ -1,9 +1,9 @@
 import { BookmarkItem, PrayerName, PrayerPreferences, TasbihState } from '../types';
-import { GLOBAL_CITIES } from '../data/islamicData';
+import { ALL_LOCATIONS } from '../data/locationsData';
 
 const KEYS = {
   prayerLog: 'noor_prayer_log_v1',
-  prefs: 'noor_preferences_v1',
+  prefs: 'noor_preferences_v2',
   bookmarks: 'noor_bookmarks_v1',
   tasbih: 'noor_tasbih_v1',
   theme: 'noor_theme_v1',
@@ -36,11 +36,11 @@ export function savePrayerLog(log: Record<string, Record<PrayerName, boolean>>):
 }
 
 export function loadPreferences(): PrayerPreferences {
-  const defaultCity = GLOBAL_CITIES.find((c) => c.id === 'london') ?? GLOBAL_CITIES[0];
+  const defaultCity = ALL_LOCATIONS.find((c) => c.id === 'islamabad') ?? ALL_LOCATIONS[0];
   return safeRead<PrayerPreferences>(KEYS.prefs, {
     location: defaultCity,
-    method: 'MWL',
-    asrJuristic: 'STANDARD',
+    method: 'KARACHI',
+    asrJuristic: 'HANAFI',
   });
 }
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Compass, LocateFixed } from 'lucide-react';
+import { Compass, LocateFixed, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import {
   AsrJuristic,
   CalculationMethodId,
@@ -7,13 +7,14 @@ import {
   PrayerPreferences,
   PrayerTimesResult,
 } from '../types';
-import { GLOBAL_CITIES } from '../data/islamicData';
+import { LocationPicker } from './LocationPicker';
 import {
   bearingToCardinal,
   CALCULATION_METHODS,
   calculateDistanceToKaabaKm,
   calculateQiblaBearing,
   formatTime,
+  toTimeInputValue,
 } from '../lib/prayerTimes';
 
 interface QiblaViewProps {
@@ -40,10 +41,81 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
   completedPrayers,
   onTogglePrayer,
 }) => {
-  const { location, method, asrJuristic } = preferences;
+  const { location, method, asrJuristic, manualTimes, timeOffsets } = preferences;
   const [geoStatus, setGeoStatus] = useState<string | null>(null);
   const [heading, setHeading] = useState<number | null>(null);
   const [compassActive, setCompassActive] = useState(false);
+  const [editingTimes, setEditingTimes] = useState(false);
+
+  const hasCustomTimes =
+    Object.values(manualTimes || {}).some(Boolean) ||
+    Object.values(timeOffsets || {}).some((v) => (v ?? 0) !== 0);
+
+  const handleSetManualTime = (name: PrayerName, value: string) => {
+    if (!value) return;
+    setPreferences((prev) => {
+      const nextManual = { ...(prev.manualTimes || {}), [name]: value };
+      const nextOffsets = { ...(prev.timeOffsets || {}) };
+      delete nextOffsets[name];
+      return { ...prev, manualTimes: nextManual, timeOffsets: nextOffsets };
+    });
+  };
+
+  const handleNudgeMinutes = (name: PrayerName, delta: number) => {
+    setPreferences((prev) => {
+      const currentManual = prev.manualTimes?.[name];
+      if (currentManual && /^\d{1,2}:\d{2}$/.test(currentManual)) {
+        const [h, m] = currentManual.split(':').map(Number);
+        const total = (h * 60 + m + delta + 1440) % 1440;
+        const nh = String(Math.floor(total / 60)).padStart(2, '0');
+        const nm = String(total % 60).padStart(2, '0');
+        return {
+          ...prev,
+          manualTimes: { ...(prev.manualTimes || {}), [name]: `${nh}:${nm}` },
+        };
+      }
+      const nextOffset = (prev.timeOffsets?.[name] ?? 0) + delta;
+      return {
+        ...prev,
+        timeOffsets: { ...(prev.timeOffsets || {}), [name]: nextOffset },
+      };
+    });
+  };
+
+  const handleResetPrayerTime = (name: PrayerName) => {
+    setPreferences((prev) => {
+      const nextManual = { ...(prev.manualTimes || {}) };
+      const nextOffsets = { ...(prev.timeOffsets || {}) };
+      delete nextManual[name];
+      delete nextOffsets[name];
+      return { ...prev, manualTimes: nextManual, timeOffsets: nextOffsets };
+    });
+  };
+
+  const handleResetAllTimes = () => {
+    setPreferences((prev) => ({ ...prev, manualTimes: {}, timeOffsets: {} }));
+  };
+
+  const handleNudgeAllMinutes = (delta: number) => {
+    const names: PrayerName[] = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+    setPreferences((prev) => {
+      const nextManual = { ...(prev.manualTimes || {}) };
+      const nextOffsets = { ...(prev.timeOffsets || {}) };
+      for (const name of names) {
+        const currentManual = nextManual[name];
+        if (currentManual && /^\d{1,2}:\d{2}$/.test(currentManual)) {
+          const [h, m] = currentManual.split(':').map(Number);
+          const total = (h * 60 + m + delta + 1440) % 1440;
+          const nh = String(Math.floor(total / 60)).padStart(2, '0');
+          const nm = String(total % 60).padStart(2, '0');
+          nextManual[name] = `${nh}:${nm}`;
+        } else {
+          nextOffsets[name] = (nextOffsets[name] ?? 0) + delta;
+        }
+      }
+      return { ...prev, manualTimes: nextManual, timeOffsets: nextOffsets };
+    });
+  };
 
   const qiblaBearing = calculateQiblaBearing(location.lat, location.lng);
   const distanceKm = calculateDistanceToKaabaKm(location.lat, location.lng);
@@ -237,32 +309,21 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
               <p className="text-xs text-[#0F5149] dark:text-[#74B8AB]">{geoStatus}</p>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <label className="space-y-1.5 text-xs font-medium text-[#56635F] dark:text-[#98A6A1]">
-                <span>City</span>
-                <select
-                  value={GLOBAL_CITIES.some((c) => c.id === location.id) ? location.id : 'custom'}
-                  onChange={(e) => {
-                    const city = GLOBAL_CITIES.find((c) => c.id === e.target.value);
-                    if (city) {
-                      setPreferences((prev) => ({ ...prev, location: city }));
-                      setGeoStatus(null);
-                    }
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <span className="block text-xs font-medium text-[#56635F] dark:text-[#98A6A1]">
+                  Address / City (Pakistan & Muslim Countries)
+                </span>
+                <LocationPicker
+                  selected={location}
+                  onSelect={(city) => {
+                    setPreferences((prev) => ({ ...prev, location: city }));
+                    setGeoStatus(null);
                   }}
-                  className="w-full min-h-[42px] px-3 rounded-xl bg-[#F6F7F5] dark:bg-[#0D1412] border border-black/10 dark:border-white/15 text-sm text-[#17211E] dark:text-[#ECF0EE] focus:outline-none focus:ring-2 focus:ring-[#0F5149]/35"
-                >
-                  {!GLOBAL_CITIES.some((c) => c.id === location.id) && (
-                    <option value="custom">{location.name} ({location.country})</option>
-                  )}
-                  {GLOBAL_CITIES.map((city) => (
-                    <option key={city.id} value={city.id}>
-                      {city.name}, {city.country}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                />
+              </div>
 
-              <label className="space-y-1.5 text-xs font-medium text-[#56635F] dark:text-[#98A6A1]">
+              <label className="block space-y-1.5 text-xs font-medium text-[#56635F] dark:text-[#98A6A1]">
                 <span>Calculation method</span>
                 <select
                   value={method}
@@ -313,50 +374,158 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
 
           {/* Prayer Schedule Table */}
           <div className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] overflow-hidden">
-            <div className="px-6 py-4 border-b border-black/[0.08] dark:border-white/[0.1] flex items-center justify-between">
+            <div className="px-6 py-4 border-b border-black/[0.08] dark:border-white/[0.1] flex flex-wrap items-center justify-between gap-3">
               <h3 className="font-display text-2xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
                 Today’s Schedule
               </h3>
-              <span className="text-xs text-[#56635F] dark:text-[#98A6A1]">
-                UTC{location.tzOffset >= 0 ? `+${location.tzOffset}` : location.tzOffset}
-              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                {hasCustomTimes && (
+                  <button
+                    type="button"
+                    onClick={handleResetAllTimes}
+                    className="min-h-[36px] px-3 rounded-lg text-xs font-medium text-[#56635F] dark:text-[#98A6A1] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Reset all
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setEditingTimes((v) => !v)}
+                  className={`min-h-[36px] px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                    editingTimes
+                      ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412]'
+                      : 'bg-[#E7F0EE] dark:bg-[#5FA89A]/15 text-[#0F5149] dark:text-[#74B8AB]'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  {editingTimes ? 'Done editing' : 'Edit times'}
+                </button>
+              </div>
             </div>
+            {editingTimes && (
+              <div className="px-6 py-3 bg-[#F6F7F5] dark:bg-[#0D1412]/60 border-b border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[#56635F] dark:text-[#98A6A1]">
+                  Shift all prayers
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[-30, -15, 15, 30].map((delta) => (
+                    <button
+                      key={delta}
+                      type="button"
+                      onClick={() => handleNudgeAllMinutes(delta)}
+                      className="min-h-[34px] px-3 rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#141E1B] text-xs font-mono-num text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#E7F0EE] dark:hover:bg-[#5FA89A]/15 hover:text-[#0F5149] dark:hover:text-[#74B8AB] transition-colors whitespace-nowrap shrink-0"
+                    >
+                      {delta > 0 ? `+${delta}m` : `${delta}m`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
               {DISPLAY_ORDER.map((row) => {
                 const isFard = row.fard;
-                const done = isFard ? completedPrayers[row.key as PrayerName] : false;
+                const prayerName = row.key as PrayerName;
+                const done = isFard ? completedPrayers[prayerName] : false;
+                const hasManual = isFard && Boolean(manualTimes?.[prayerName]);
+                const offsetMin = isFard ? (timeOffsets?.[prayerName] ?? 0) : 0;
+                const isCustomized = hasManual || offsetMin !== 0;
+
                 return (
                   <div
                     key={row.key}
-                    className="px-6 py-3.5 flex items-center justify-between gap-4"
+                    className="px-6 py-3.5 flex flex-wrap items-center justify-between gap-3"
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-baseline gap-2">
                       <span className="text-sm font-medium text-[#17211E] dark:text-[#ECF0EE]">
                         {row.label}
                       </span>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <span className="font-mono-num text-sm text-[#17211E] dark:text-[#ECF0EE] tabular-nums">
-                        {formatTime(prayerTimes[row.key])}
-                      </span>
-                      {isFard ? (
-                        <button
-                          type="button"
-                          onClick={() => onTogglePrayer(row.key as PrayerName)}
-                          className={`min-h-[34px] min-w-[82px] px-3 rounded-lg text-xs font-medium transition-colors ${
-                            done
-                              ? 'bg-[#E7F0EE] dark:bg-[#5FA89A]/20 text-[#0F5149] dark:text-[#74B8AB]'
-                              : 'bg-[#F6F7F5] dark:bg-[#1B2724] text-[#56635F] dark:text-[#98A6A1] hover:text-[#17211E] dark:hover:text-[#ECF0EE]'
-                          }`}
-                        >
-                          {done ? 'Prayed' : 'Mark'}
-                        </button>
-                      ) : (
-                        <span className="min-w-[82px] text-right text-xs text-[#56635F] dark:text-[#98A6A1]">
-                          Solar marker
+                      {hasManual && (
+                        <span className="text-xs text-[#967232] dark:text-[#C9A45C]">Custom</span>
+                      )}
+                      {!hasManual && offsetMin !== 0 && (
+                        <span className="text-xs font-mono-num text-[#967232] dark:text-[#C9A45C]">
+                          {offsetMin > 0 ? `+${offsetMin}m` : `${offsetMin}m`}
                         </span>
                       )}
                     </div>
+
+                    {editingTimes && isFard ? (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleNudgeMinutes(prayerName, -30)}
+                          aria-label={`Subtract 30 minutes from ${row.label}`}
+                          className="min-h-[34px] px-2.5 rounded-lg border border-black/10 dark:border-white/15 text-xs font-mono-num text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] whitespace-nowrap shrink-0"
+                        >
+                          -30m
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleNudgeMinutes(prayerName, -1)}
+                          aria-label={`Subtract 1 minute from ${row.label}`}
+                          className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-black/10 dark:border-white/15 text-xs font-mono-num text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] whitespace-nowrap shrink-0"
+                        >
+                          -1m
+                        </button>
+                        <input
+                          type="time"
+                          value={toTimeInputValue(prayerTimes[row.key])}
+                          onChange={(e) => handleSetManualTime(prayerName, e.target.value)}
+                          aria-label={`${row.label} time`}
+                          className="min-h-[34px] px-2.5 rounded-lg bg-[#F6F7F5] dark:bg-[#0D1412] border border-black/15 dark:border-white/20 text-xs font-mono-num text-[#17211E] dark:text-[#ECF0EE] focus:outline-none focus:ring-2 focus:ring-[#0F5149]/35"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleNudgeMinutes(prayerName, 1)}
+                          aria-label={`Add 1 minute to ${row.label}`}
+                          className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-black/10 dark:border-white/15 text-xs font-mono-num text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] whitespace-nowrap shrink-0"
+                        >
+                          +1m
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleNudgeMinutes(prayerName, 30)}
+                          aria-label={`Add 30 minutes to ${row.label}`}
+                          className="min-h-[34px] px-2.5 rounded-lg border border-black/10 dark:border-white/15 text-xs font-mono-num text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] whitespace-nowrap shrink-0"
+                        >
+                          +30m
+                        </button>
+                        {isCustomized && (
+                          <button
+                            type="button"
+                            onClick={() => handleResetPrayerTime(prayerName)}
+                            aria-label={`Reset ${row.label} time`}
+                            className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg text-[#56635F] dark:text-[#98A6A1] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724]"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-4">
+                        <span className="font-mono-num text-sm text-[#17211E] dark:text-[#ECF0EE] tabular-nums">
+                          {formatTime(prayerTimes[row.key])}
+                        </span>
+                        {isFard ? (
+                          <button
+                            type="button"
+                            onClick={() => onTogglePrayer(prayerName)}
+                            className={`min-h-[34px] min-w-[82px] px-3 rounded-lg text-xs font-medium transition-colors ${
+                              done
+                                ? 'bg-[#E7F0EE] dark:bg-[#5FA89A]/20 text-[#0F5149] dark:text-[#74B8AB]'
+                                : 'bg-[#F6F7F5] dark:bg-[#1B2724] text-[#56635F] dark:text-[#98A6A1] hover:text-[#17211E] dark:hover:text-[#ECF0EE]'
+                            }`}
+                          >
+                            {done ? 'Prayed' : 'Mark'}
+                          </button>
+                        ) : (
+                          <span className="min-w-[82px] text-right text-xs text-[#56635F] dark:text-[#98A6A1]">
+                            Solar marker
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}
