@@ -12,12 +12,14 @@
   "theme_color": "#ffffff",
   "icons": [
     {
-      "src": "https://workers.dev",
+  "src": "https://noor.yasirjadoon430.workers.dev/image_881ec624%20(1).jpg",
+      
       "type": "image/jpeg",
       "sizes": "192x192"
     },
     {
-      "src": "https://workers.dev",
+            "src": "https://noor.yasirjadoon430.workers.dev/image_881ec624%20(1).jpg",
+      
       "type": "image/jpeg",
       "sizes": "512x512"
     }
