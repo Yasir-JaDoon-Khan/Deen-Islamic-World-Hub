@@ -11,7 +11,8 @@
   "theme_color": "#ffffff",
   "icons": [
     {
-      "src": "https://workers.dev",
+    "src": "https://noor.yasirjadoon430.workers.dev/favicon.ico",
+      
       "type": "image/x-icon",
       "sizes": "512x512"
     }
