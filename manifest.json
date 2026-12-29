@@ -1,0 +1,19 @@
+{
+  "background_color": "#ffffff",
+  "description": "A serene daily Islamic companion with an AI scholar assistant, prayer reflections, curated duas, and digital tasbih.",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "HiDaYaT Noor Muslim AI Companion",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "HiDaYaT noor",
+  "start_url": "/",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "https://workers.dev",
+      "type": "image/x-icon",
+      "sizes": "512x512"
+    }
+  ]
+}
