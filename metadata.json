@@ -1,6 +1,6 @@
 {
   "name": "Noor — AI Muslim Companion",
   "description": "A serene daily Islamic companion with an AI scholar assistant, prayer times, Qibla compass, Quranic reflections, curated duas, and digital tasbih.",
-  "requestFramePermissions": ["geolocation"],
+  "requestFramePermissions": ["geolocation", "microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

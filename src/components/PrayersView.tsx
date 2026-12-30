@@ -19,6 +19,7 @@ import { BookmarkItem, CompanionMode, PrayerName, PrayerTimesResult } from '../t
 import { formatTime } from '../lib/prayerTimes';
 import {
   getAyatulKursiAudioUrl,
+  getBismillahAudioUrl,
   getSurahAudioUrl,
   RECITERS,
   SurahAudioButton,
@@ -367,6 +368,18 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                       id={step.id}
                       label={`Al-Fatihah (${selectedReciterMeta.shortLabel})`}
                       audioUrl={getSurahAudioUrl(1, reciter)}
+                      activeId={activePrayerAudioId}
+                      onActivate={(nextId) => {
+                        setActiveAudioSurah(null);
+                        setActivePrayerAudioId(nextId);
+                      }}
+                      onEnded={() => handleStepEnded(stepIndex)}
+                    />
+                  ) : step.id === 'taawwudh-tasmiyah' ? (
+                    <PrayerAudioButton
+                      id={step.id}
+                      label={`Bismillah (${selectedReciterMeta.shortLabel})`}
+                      audioUrl={getBismillahAudioUrl(reciter)}
                       activeId={activePrayerAudioId}
                       onActivate={(nextId) => {
                         setActiveAudioSurah(null);

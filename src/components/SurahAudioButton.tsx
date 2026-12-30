@@ -3,24 +3,34 @@ import { Pause, Play, Volume2 } from 'lucide-react';
 
 export type ReciterId =
   | 'sd.sudais'
-  | 'sd.shuraim'
+  | 'sd.dosari'
   | 'sd.maher'
+  | 'sd.shuraim'
   | 'ar.alafasy'
+  | 'sd.ghamdi'
+  | 'sd.qatami'
   | 'ar.abdulbasitmurattal';
 
 export const RECITERS: Array<{ id: ReciterId; label: string; shortLabel: string; note: string }> = [
   { id: 'sd.sudais', label: 'Sheikh As-Sudais (Imam-e-Kaaba)', shortLabel: 'Sudais', note: 'Masjid al-Haram' },
-  { id: 'sd.shuraim', label: 'Sheikh Al-Shuraim (Imam-e-Kaaba)', shortLabel: 'Shuraim', note: 'Masjid al-Haram' },
+  { id: 'sd.dosari', label: 'Yasser Al-Dosari (Imam-e-Kaaba)', shortLabel: 'Al-Dosari', note: 'Masjid al-Haram' },
   { id: 'sd.maher', label: 'Sheikh Al-Muaiqly (Imam-e-Kaaba)', shortLabel: 'Al-Muaiqly', note: 'Masjid al-Haram' },
-  { id: 'ar.alafasy', label: 'Mishary Alafasy', shortLabel: 'Alafasy', note: 'Kuwait' },
+  { id: 'sd.shuraim', label: 'Sheikh Al-Shuraim (Imam-e-Kaaba)', shortLabel: 'Shuraim', note: 'Masjid al-Haram' },
+  { id: 'ar.alafasy', label: 'Mishary Rashid Alafasy', shortLabel: 'Alafasy', note: 'Kuwait' },
+  { id: 'sd.ghamdi', label: 'Saad Al-Ghamdi', shortLabel: 'Al-Ghamdi', note: 'Saudi Arabia' },
+  { id: 'sd.qatami', label: 'Nasser Al-Qatami', shortLabel: 'Al-Qatami', note: 'Saudi Arabia' },
   { id: 'ar.abdulbasitmurattal', label: 'Abdul Basit', shortLabel: 'Abdul Basit', note: 'Egypt' },
 ];
 
 export function getSurahAudioUrl(surahNumber: number, reciter: ReciterId = 'sd.sudais'): string {
   const padded = String(surahNumber).padStart(3, '0');
-  if (reciter === 'sd.sudais') return `https://server11.mp3quran.net/sds/${padded}.mp3`;
-  if (reciter === 'sd.shuraim') return `https://server7.mp3quran.net/shur/${padded}.mp3`;
-  if (reciter === 'sd.maher') return `https://server12.mp3quran.net/maher/${padded}.mp3`;
+  if (reciter === 'sd.sudais') return `https://cdn.mp3quran.net/audio/abdulrahman-sudais/r1/${padded}.mp3`;
+  if (reciter === 'sd.dosari') return `https://cdn.mp3quran.net/audio/yasser-dosari/r1/${padded}.mp3`;
+  if (reciter === 'sd.maher') return `https://cdn.mp3quran.net/audio/maher-muaiqly/r1/${padded}.mp3`;
+  if (reciter === 'sd.shuraim') return `https://cdn.mp3quran.net/audio/saud-shuraim/r1/${padded}.mp3`;
+  if (reciter === 'ar.alafasy') return `https://cdn.mp3quran.net/audio/mishary-alafasy/r1/${padded}.mp3`;
+  if (reciter === 'sd.ghamdi') return `https://cdn.mp3quran.net/audio/saad-ghamdi/r1/${padded}.mp3`;
+  if (reciter === 'sd.qatami') return `https://cdn.mp3quran.net/audio/nasser-qatami/r1/${padded}.mp3`;
   return `https://cdn.islamic.network/quran/audio-surah/128/${reciter}/${surahNumber}.mp3`;
 }
 
@@ -35,6 +45,31 @@ export function getAyatulKursiAudioUrl(reciter: ReciterId = 'sd.sudais'): string
     return 'https://everyayah.com/data/Maher_AlMuaiqly_64kbps/002255.mp3';
   }
   return 'https://cdn.islamic.network/quran/audio/128/ar.alafasy/262.mp3';
+}
+
+export function getBismillahAudioUrl(reciter: ReciterId = 'sd.sudais'): string {
+  if (reciter === 'sd.sudais') {
+    return 'https://everyayah.com/data/Abdurrahmaan_As-Sudais_192kbps/001001.mp3';
+  }
+  if (reciter === 'sd.dosari') {
+    return 'https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/001001.mp3';
+  }
+  if (reciter === 'sd.maher') {
+    return 'https://everyayah.com/data/Maher_AlMuaiqly_64kbps/001001.mp3';
+  }
+  if (reciter === 'sd.shuraim') {
+    return 'https://everyayah.com/data/Saood_ash-Shuraym_128kbps/001001.mp3';
+  }
+  if (reciter === 'ar.alafasy') {
+    return 'https://everyayah.com/data/Alafasy_128kbps/001001.mp3';
+  }
+  if (reciter === 'sd.ghamdi') {
+    return 'https://everyayah.com/data/Ghamadi_40kbps/001001.mp3';
+  }
+  if (reciter === 'sd.qatami') {
+    return 'https://everyayah.com/data/Nasser_Alqatami_128kbps/001001.mp3';
+  }
+  return 'https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/001001.mp3';
 }
 
 function formatClock(sec: number): string {

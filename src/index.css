@@ -8,11 +8,11 @@
     --surface-subtle: #eff2f0;
     --ink: #17211e;
     --ink-muted: #56635f;
-    --hairline: rgba(23, 33, 30, 0.09);
+    --hairline: rgba(23, 33, 30, 0.08);
     --accent: #0f5149;
     --accent-hover: #0b3f39;
     --accent-soft: #e7f0ee;
-    --brass: #967232;
+    --gold: #967232;
   }
 
   .dark {
@@ -24,8 +24,8 @@
     --hairline: rgba(236, 240, 238, 0.1);
     --accent: #5fa89a;
     --accent-hover: #74b8ab;
-    --accent-soft: rgba(95, 168, 154, 0.14);
-    --brass: #c9a45c;
+    --accent-soft: rgba(95, 168, 154, 0.15);
+    --gold: #c9a45c;
   }
 
   html {
@@ -45,7 +45,6 @@
 
 .font-arabic {
   font-family: 'Amiri', 'Traditional Arabic', serif;
-  line-height: 2.05;
 }
 
 .font-mono-num {
@@ -73,7 +72,7 @@
 }
 
 .animate-fade-in {
-  animation: fadeInSoft 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fadeInSoft 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

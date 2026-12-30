@@ -8,6 +8,7 @@ import {
   PrayerTimesResult,
 } from '../types';
 import { LocationPicker } from './LocationPicker';
+import { AzanSettingsPanel } from './AzanSettingsPanel';
 import {
   bearingToCardinal,
   CALCULATION_METHODS,
@@ -23,6 +24,7 @@ interface QiblaViewProps {
   prayerTimes: PrayerTimesResult;
   completedPrayers: Record<PrayerName, boolean>;
   onTogglePrayer: (name: PrayerName) => void;
+  onTestAzan: (prayerName?: PrayerName) => void;
 }
 
 const DISPLAY_ORDER: Array<{ key: keyof PrayerTimesResult; label: string; fard: boolean }> = [
@@ -40,6 +42,7 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
   prayerTimes,
   completedPrayers,
   onTogglePrayer,
+  onTestAzan,
 }) => {
   const { location, method, asrJuristic, manualTimes, timeOffsets } = preferences;
   const [geoStatus, setGeoStatus] = useState<string | null>(null);
@@ -317,7 +320,16 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
                 <LocationPicker
                   selected={location}
                   onSelect={(city) => {
-                    setPreferences((prev) => ({ ...prev, location: city }));
+                    setPreferences((prev) => ({
+                      ...prev,
+                      location: city,
+                      method: city.country === 'Pakistan' ? 'KARACHI' : prev.method,
+                      asrJuristic: city.country === 'Pakistan' ? 'HANAFI' : prev.asrJuristic,
+                      manualTimes:
+                        city.id === 'islamabad' || city.name.toLowerCase().includes('islamabad')
+                          ? { ...(prev.manualTimes || {}), Dhuhr: '13:00', Asr: '15:30', Maghrib: '17:15' }
+                          : prev.manualTimes,
+                    }));
                     setGeoStatus(null);
                   }}
                 />
@@ -531,6 +543,12 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
               })}
             </div>
           </div>
+
+          <AzanSettingsPanel
+            azan={preferences.azan}
+            onChange={(nextAzan) => setPreferences((prev) => ({ ...prev, azan: nextAzan }))}
+            onTestAlert={() => onTestAzan('Dhuhr')}
+          />
         </section>
       </div>
     </div>

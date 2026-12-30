@@ -1,4 +1,4 @@
-export type ViewTab = 'today' | 'prayers' | 'quran' | 'naat' | 'ask' | 'duas' | 'tasbih' | 'qibla' | 'saved';
+export type ViewTab = 'today' | 'prayers' | 'quran' | 'naat' | 'bayanat' | 'ask' | 'duas' | 'tasbih' | 'qibla' | 'saved';
 
 export type CompanionMode = 'general' | 'quran' | 'dua' | 'fiqh' | 'history';
 
@@ -60,6 +60,12 @@ export interface DhikrPreset {
   transliteration: string;
   meaning: string;
   defaultTarget: number;
+  category?: 'Essential' | 'Respect & Honor' | 'Barakah' | 'Peace & Protection';
+}
+
+export interface ChatSource {
+  url: string;
+  title?: string;
 }
 
 export interface ChatMessage {
@@ -68,6 +74,7 @@ export interface ChatMessage {
   content: string;
   mode: CompanionMode;
   timestamp: string;
+  sources?: ChatSource[];
 }
 
 export interface BookmarkItem {
@@ -81,12 +88,22 @@ export interface BookmarkItem {
   savedAt: string;
 }
 
+export type AzanVoiceId = 'makkah' | 'madinah' | 'classic';
+
+export interface AzanPreferences {
+  enabled: boolean;
+  autoPlay: boolean;
+  voice: AzanVoiceId;
+  prayers: Record<PrayerName, boolean>;
+}
+
 export interface PrayerPreferences {
   location: CityLocation;
   method: CalculationMethodId;
   asrJuristic: AsrJuristic;
   manualTimes?: Partial<Record<PrayerName, string>>;
   timeOffsets?: Partial<Record<PrayerName, number>>;
+  azan?: AzanPreferences;
 }
 
 export interface TasbihState {

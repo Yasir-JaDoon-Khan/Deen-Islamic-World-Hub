@@ -140,6 +140,13 @@ export function calculatePrayerTimes(
   };
 }
 
+export function isIslamabadLocation(loc?: { id?: string; name?: string }): boolean {
+  if (!loc) return false;
+  return (
+    loc.id === 'islamabad' || (typeof loc.name === 'string' && loc.name.toLowerCase().includes('islamabad'))
+  );
+}
+
 export function formatTime(date: Date): string {
   return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }

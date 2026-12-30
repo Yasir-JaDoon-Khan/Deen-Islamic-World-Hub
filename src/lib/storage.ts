@@ -1,9 +1,13 @@
 import { BookmarkItem, PrayerName, PrayerPreferences, TasbihState } from '../types';
 import { ALL_LOCATIONS } from '../data/locationsData';
+import { DEFAULT_AZAN_PREFERENCES, resolveAzanPreferences } from './azan';
 
 const KEYS = {
   prayerLog: 'noor_prayer_log_v1',
   prefs: 'noor_preferences_v2',
+  dhuhrDefaultFlag: 'noor_dhuhr_1pm_v1',
+  asrDefaultFlag: 'noor_asr_330pm_v1',
+  maghribDefaultFlag: 'noor_maghrib_515pm_v1',
   bookmarks: 'noor_bookmarks_v1',
   tasbih: 'noor_tasbih_v1',
   theme: 'noor_theme_v1',
@@ -37,11 +41,45 @@ export function savePrayerLog(log: Record<string, Record<PrayerName, boolean>>):
 
 export function loadPreferences(): PrayerPreferences {
   const defaultCity = ALL_LOCATIONS.find((c) => c.id === 'islamabad') ?? ALL_LOCATIONS[0];
-  return safeRead<PrayerPreferences>(KEYS.prefs, {
+  const saved = safeRead<PrayerPreferences>(KEYS.prefs, {
     location: defaultCity,
     method: 'KARACHI',
     asrJuristic: 'HANAFI',
+    manualTimes: { Dhuhr: '13:00', Asr: '15:30', Maghrib: '17:15' },
+    azan: DEFAULT_AZAN_PREFERENCES,
   });
+
+  let nextManualTimes = { ...(saved.manualTimes || {}) };
+  try {
+    if (window.localStorage.getItem(KEYS.dhuhrDefaultFlag) !== '1') {
+      nextManualTimes = { ...nextManualTimes, Dhuhr: '13:00' };
+      window.localStorage.setItem(KEYS.dhuhrDefaultFlag, '1');
+    }
+    if (window.localStorage.getItem(KEYS.asrDefaultFlag) !== '1') {
+      nextManualTimes = { ...nextManualTimes, Asr: '15:30' };
+      window.localStorage.setItem(KEYS.asrDefaultFlag, '1');
+    }
+    if (window.localStorage.getItem(KEYS.maghribDefaultFlag) !== '1') {
+      nextManualTimes = { ...nextManualTimes, Maghrib: '17:15' };
+      window.localStorage.setItem(KEYS.maghribDefaultFlag, '1');
+    }
+  } catch {
+    if (!nextManualTimes.Dhuhr) {
+      nextManualTimes.Dhuhr = '13:00';
+    }
+    if (!nextManualTimes.Asr) {
+      nextManualTimes.Asr = '15:30';
+    }
+    if (!nextManualTimes.Maghrib) {
+      nextManualTimes.Maghrib = '17:15';
+    }
+  }
+
+  return {
+    ...saved,
+    manualTimes: nextManualTimes,
+    azan: resolveAzanPreferences(saved.azan),
+  };
 }
 
 export function savePreferences(prefs: PrayerPreferences): void {

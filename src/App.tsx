@@ -1,16 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
-  Compass,
+  CircleDot,
+  Globe,
   HandHeart,
   Home,
   Moon,
-  Sun,
   Music,
-  CircleDot,
   ScrollText,
+  Settings,
+  Sun,
 } from 'lucide-react';
 import {
+  AzanVoiceId,
   BookmarkItem,
   ChatMessage,
   CompanionMode,
@@ -20,7 +22,13 @@ import {
   ViewTab,
 } from './types';
 import { DAILY_VERSES } from './data/islamicData';
-import { applyPrayerAdjustments, calculatePrayerTimes, formatDateKey } from './lib/prayerTimes';
+import {
+  applyPrayerAdjustments,
+  calculatePrayerTimes,
+  formatDateKey,
+  formatTime,
+  isIslamabadLocation,
+} from './lib/prayerTimes';
 import {
   loadBookmarks,
   loadPrayerLog,
@@ -33,39 +41,56 @@ import {
   saveTasbih,
   saveTheme,
 } from './lib/storage';
+import { resolveAzanPreferences } from './lib/azan';
 import { TodayView } from './components/TodayView';
 import { PrayersView } from './components/PrayersView';
 import { QuranView } from './components/QuranView';
-import { UrduNaatView } from './components/UrduNaatView';
-import { AskAiView } from './components/AskAiView';
 import { DuasView } from './components/DuasView';
 import { TasbihView } from './components/TasbihView';
+import { UrduNaatView } from './components/UrduNaatView';
 import { QiblaView } from './components/QiblaView';
 import { SavedView } from './components/SavedView';
+import { AskAiView } from './components/AskAiView';
+import { BayanatView } from './components/BayanatView';
+import { AzanAlertModal } from './components/AzanAlertModal';
+import { SettingsModal } from './components/SettingsModal';
 
-const NAV_LINKS: Array<{ id: ViewTab; label: string }> = [
+const PRAYER_ORDER: PrayerName[] = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+
+const DESKTOP_NAV: Array<{ id: ViewTab; label: string }> = [
   { id: 'today', label: 'Today' },
   { id: 'prayers', label: 'Prayers' },
   { id: 'quran', label: 'Quran' },
   { id: 'duas', label: 'Duas' },
   { id: 'tasbih', label: 'Tasbih' },
-  { id: 'qibla', label: 'Qibla' },
+  { id: 'bayanat', label: 'Bayanat' },
   { id: 'naat', label: 'Naat' },
+  { id: 'qibla', label: 'Qibla' },
 ];
 
-const MOBILE_TABS: Array<{ id: ViewTab; label: string; icon: typeof Home }> = [
+const MOBILE_NAV: Array<{ id: ViewTab; label: string; icon: typeof Home }> = [
   { id: 'today', label: 'Today', icon: Home },
   { id: 'prayers', label: 'Prayers', icon: ScrollText },
   { id: 'quran', label: 'Quran', icon: BookOpen },
   { id: 'duas', label: 'Duas', icon: HandHeart },
   { id: 'tasbih', label: 'Tasbih', icon: CircleDot },
+  { id: 'bayanat', label: 'Bayanat', icon: Globe },
   { id: 'naat', label: 'Naat', icon: Music },
 ];
 
+const EMPTY_DAY: Record<PrayerName, boolean> = {
+  Fajr: false,
+  Dhuhr: false,
+  Asr: false,
+  Maghrib: false,
+  Isha: false,
+};
+
 export default function App() {
   const [activeTab, setActiveTab] = useState<ViewTab>('today');
-  const [now, setNow] = useState<Date>(() => new Date());
   const [theme, setTheme] = useState<'light' | 'dark'>(() => loadTheme());
+  const [now, setNow] = useState<Date>(() => new Date());
+
   const [preferences, setPreferences] = useState<PrayerPreferences>(() => loadPreferences());
   const [prayerLog, setPrayerLog] = useState<Record<string, Record<PrayerName, boolean>>>(() =>
     loadPrayerLog()
@@ -73,18 +98,20 @@ export default function App() {
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(() => loadBookmarks());
   const [tasbih, setTasbih] = useState<TasbihState>(() => loadTasbih());
 
-  // AI chat state persisted in session memory
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatMode, setChatMode] = useState<CompanionMode>('general');
   const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
 
-  // Keep date/next-prayer state fresh without re-rendering the entire app every second
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 30000);
-    return () => window.clearInterval(id);
-  }, []);
+  const [activeAzanAlert, setActiveAzanAlert] = useState<{
+    prayerName: PrayerName;
+    prayerTime: Date;
+    isTest?: boolean;
+  } | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
-  // Apply theme class to document root
+  const triggeredKeysRef = useRef<Set<string>>(new Set());
+
+  // Sync theme
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') {
@@ -95,26 +122,25 @@ export default function App() {
     saveTheme(theme);
   }, [theme]);
 
-  useEffect(() => savePreferences(preferences), [preferences]);
-  useEffect(() => savePrayerLog(prayerLog), [prayerLog]);
-  useEffect(() => saveBookmarks(bookmarks), [bookmarks]);
-  useEffect(() => saveTasbih(tasbih), [tasbih]);
+  // Persist user preferences, prayer logs, bookmarks, tasbih
+  useEffect(() => {
+    savePreferences(preferences);
+  }, [preferences]);
 
-  const dateKey = formatDateKey(now);
-  const todayCompleted: Record<PrayerName, boolean> = useMemo(
-    () =>
-      prayerLog[dateKey] || {
-        Fajr: false,
-        Dhuhr: false,
-        Asr: false,
-        Maghrib: false,
-        Isha: false,
-      },
-    [prayerLog, dateKey]
-  );
+  useEffect(() => {
+    savePrayerLog(prayerLog);
+  }, [prayerLog]);
 
-  const prayerTimes = useMemo(() => {
-    const base = calculatePrayerTimes(
+  useEffect(() => {
+    saveBookmarks(bookmarks);
+  }, [bookmarks]);
+
+  useEffect(() => {
+    saveTasbih(tasbih);
+  }, [tasbih]);
+
+  const basePrayerTimes = useMemo(() => {
+    const calculated = calculatePrayerTimes(
       now,
       preferences.location.lat,
       preferences.location.lng,
@@ -122,31 +148,106 @@ export default function App() {
       preferences.method,
       preferences.asrJuristic
     );
-    return applyPrayerAdjustments(base, now, preferences.manualTimes, preferences.timeOffsets);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dateKey, preferences]);
+    if (isIslamabadLocation(preferences.location)) {
+      return {
+        ...calculated,
+        Dhuhr: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 13, 0, 0, 0),
+        Asr: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 15, 30, 0, 0),
+        Maghrib: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 17, 15, 0, 0),
+      };
+    }
+    return calculated;
+  }, [
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    preferences.location,
+    preferences.method,
+    preferences.asrJuristic,
+  ]);
+
+  const prayerTimes = useMemo(
+    () =>
+      applyPrayerAdjustments(
+        basePrayerTimes,
+        now,
+        preferences.manualTimes,
+        preferences.timeOffsets
+      ),
+    [basePrayerTimes, now, preferences.manualTimes, preferences.timeOffsets]
+  );
+
+  const azanPrefs = useMemo(() => resolveAzanPreferences(preferences.azan), [preferences.azan]);
+
+  // Clock tick & Azan arrival detector (fires once per prayer per day within 0–59s after time)
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      const current = new Date();
+      setNow(current);
+
+      if (!azanPrefs.enabled) return;
+
+      const dayKey = formatDateKey(current);
+      const currentMs = current.getTime();
+
+      for (const name of PRAYER_ORDER) {
+        if (!azanPrefs.prayers[name]) continue;
+        const prayerDate = prayerTimes[name];
+        const diffMs = currentMs - prayerDate.getTime();
+        const triggerKey = `${dayKey}-${name}-${prayerDate.getHours()}:${prayerDate.getMinutes()}`;
+
+        if (diffMs >= 0 && diffMs < 60_000 && !triggeredKeysRef.current.has(triggerKey)) {
+          triggeredKeysRef.current.add(triggerKey);
+          setActiveAzanAlert({ prayerName: name, prayerTime: prayerDate });
+
+          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            try {
+              new Notification(`Time for ${name} Prayer`, {
+                body: `${name} (${formatTime(prayerDate)}) has arrived. Tap to open Noor and listen to Azan.`,
+              });
+            } catch {
+              // Browser notification unavailable
+            }
+          }
+          break;
+        }
+      }
+    }, 1000);
+
+    return () => window.clearInterval(intervalId);
+  }, [azanPrefs, prayerTimes]);
+
+  const todayKey = formatDateKey(now);
+  const completedPrayers = prayerLog[todayKey] ?? EMPTY_DAY;
 
   const dailyVerse = useMemo(() => {
-    const start = new Date(now.getFullYear(), 0, 0);
-    const diff = now.getTime() - start.getTime();
-    const dayOfYear = Math.floor(diff / 86400000);
+    const dayOfYear = Math.floor(
+      (now.getTime() - new Date(now.getFullYear(), 0, 0).getTime()) / 86_400_000
+    );
     return DAILY_VERSES[dayOfYear % DAILY_VERSES.length];
-  }, [now]);
+  }, [now.getFullYear(), now.getMonth(), now.getDate()]);
 
   const handleTogglePrayer = (name: PrayerName) => {
     setPrayerLog((prev) => {
-      const current = prev[dateKey] || {
-        Fajr: false,
-        Dhuhr: false,
-        Asr: false,
-        Maghrib: false,
-        Isha: false,
-      };
+      const existing = prev[todayKey] ?? EMPTY_DAY;
       return {
         ...prev,
-        [dateKey]: {
-          ...current,
-          [name]: !current[name],
+        [todayKey]: {
+          ...existing,
+          [name]: !existing[name],
+        },
+      };
+    });
+  };
+
+  const handleMarkPrayerDone = (name: PrayerName) => {
+    setPrayerLog((prev) => {
+      const existing = prev[todayKey] ?? EMPTY_DAY;
+      return {
+        ...prev,
+        [todayKey]: {
+          ...existing,
+          [name]: true,
         },
       };
     });
@@ -161,11 +262,8 @@ export default function App() {
     });
   };
 
-  const handleAskAi = (prompt: string, mode: CompanionMode) => {
-    setChatMode(mode);
-    setPendingPrompt(prompt);
-    setActiveTab('ask');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  const handleRemoveBookmark = (id: string) => {
+    setBookmarks((prev) => prev.filter((b) => b.id !== id));
   };
 
   const handleNavigate = (tab: ViewTab) => {
@@ -173,53 +271,75 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleAskAi = (prompt: string, mode: CompanionMode) => {
+    setChatMode(mode);
+    setPendingPrompt(prompt);
+    handleNavigate('ask');
+  };
+
+  const handleTestAzan = (prayerName: PrayerName = 'Dhuhr') => {
+    setActiveAzanAlert({
+      prayerName,
+      prayerTime: prayerTimes[prayerName],
+      isTest: true,
+    });
+  };
+
+  const handleChangeAzanVoice = (voice: AzanVoiceId) => {
+    setPreferences((prev) => ({
+      ...prev,
+      azan: {
+        ...resolveAzanPreferences(prev.azan),
+        voice,
+      },
+    }));
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F7F5] dark:bg-[#0D1412] text-[#17211E] dark:text-[#ECF0EE] transition-colors">
-      {/* Top Bar Contract: 3 zones separated by gap-8 */}
-      <header className="sticky top-0 z-30 h-14 sm:h-16 bg-[#F6F7F5]/90 dark:bg-[#0D1412]/90 backdrop-blur-md border-b border-black/[0.08] dark:border-white/[0.1]">
-        <div className="max-w-7xl mx-auto h-full px-4 sm:px-8 flex items-center justify-between gap-8">
-          {/* Zone 1: Brand wordmark only */}
+      {/* Top Bar */}
+      <header className="sticky top-0 z-30 h-14 sm:h-16 bg-[#F6F7F5]/92 dark:bg-[#0D1412]/92 backdrop-blur-md border-b border-black/[0.08] dark:border-white/[0.1]">
+        <div className="max-w-7xl mx-auto h-full px-4 sm:px-8 flex items-center justify-between gap-6">
           <button
             type="button"
             onClick={() => handleNavigate('today')}
-            className="font-display text-2xl sm:text-[26px] font-semibold tracking-tight text-[#0F5149] dark:text-[#ECF0EE] whitespace-nowrap shrink-0 cursor-pointer"
+            className="font-display text-3xl font-semibold tracking-tight text-[#0F5149] dark:text-[#74B8AB] whitespace-nowrap shrink-0 cursor-pointer"
           >
             Noor
           </button>
 
-          {/* Zone 2: concise single-line nav links */}
-          <nav className="hidden md:flex items-center gap-5 lg:gap-6" aria-label="Primary navigation">
-            {NAV_LINKS.map((link) => {
-              const active = activeTab === link.id;
+          <nav
+            className="hidden md:flex items-center gap-6"
+            aria-label="Primary navigation"
+          >
+            {DESKTOP_NAV.map((item) => {
+              const active = activeTab === item.id;
               return (
                 <button
-                  key={link.id}
+                  key={item.id}
                   type="button"
-                  onClick={() => handleNavigate(link.id)}
+                  onClick={() => handleNavigate(item.id)}
                   className={`text-sm font-medium whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
                     active
                       ? 'text-[#0F5149] dark:text-[#74B8AB] border-[#0F5149] dark:border-[#74B8AB]'
                       : 'text-[#56635F] dark:text-[#98A6A1] border-transparent hover:text-[#17211E] dark:hover:text-[#ECF0EE]'
                   }`}
                 >
-                  {link.label}
+                  {item.label}
                 </button>
               );
             })}
           </nav>
 
-          {/* Zone 3: 1 primary action */}
-          <button
-            type="button"
-            onClick={() => handleNavigate('ask')}
-            className={`min-h-[38px] px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'ask'
-                ? 'bg-[#0B3F39] dark:bg-[#74B8AB] text-white dark:text-[#0D1412]'
-                : 'bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412]'
-            }`}
-          >
-            Ask AI
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleNavigate('ask')}
+              className="min-h-[38px] px-3.5 sm:px-4 py-2 rounded-lg bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412] text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            >
+              Ask AI
+            </button>
+          </div>
         </div>
       </header>
 
@@ -231,20 +351,22 @@ export default function App() {
             preferences={preferences}
             setPreferences={setPreferences}
             prayerTimes={prayerTimes}
-            completedPrayers={todayCompleted}
+            completedPrayers={completedPrayers}
             onTogglePrayer={handleTogglePrayer}
             dailyVerse={dailyVerse}
             bookmarks={bookmarks}
             onToggleBookmark={handleToggleBookmark}
             onNavigate={handleNavigate}
             onAskAi={handleAskAi}
+            onTestAzan={handleTestAzan}
+            onOpenSettings={() => setSettingsOpen(true)}
           />
         )}
 
         {activeTab === 'prayers' && (
           <PrayersView
             prayerTimes={prayerTimes}
-            completedPrayers={todayCompleted}
+            completedPrayers={completedPrayers}
             onTogglePrayer={handleTogglePrayer}
             bookmarks={bookmarks}
             onToggleBookmark={handleToggleBookmark}
@@ -260,7 +382,43 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'duas' && (
+          <DuasView
+            bookmarks={bookmarks}
+            onToggleBookmark={handleToggleBookmark}
+            onAskAi={handleAskAi}
+          />
+        )}
+
+        {activeTab === 'tasbih' && <TasbihView tasbih={tasbih} setTasbih={setTasbih} />}
+
         {activeTab === 'naat' && <UrduNaatView />}
+
+        {activeTab === 'bayanat' && (
+          <BayanatView
+            bookmarks={bookmarks}
+            onToggleBookmark={handleToggleBookmark}
+          />
+        )}
+
+        {activeTab === 'qibla' && (
+          <QiblaView
+            preferences={preferences}
+            setPreferences={setPreferences}
+            prayerTimes={prayerTimes}
+            completedPrayers={completedPrayers}
+            onTogglePrayer={handleTogglePrayer}
+            onTestAzan={handleTestAzan}
+          />
+        )}
+
+        {activeTab === 'saved' && (
+          <SavedView
+            bookmarks={bookmarks}
+            onRemove={handleRemoveBookmark}
+            onNavigate={handleNavigate}
+          />
+        )}
 
         {activeTab === 'ask' && (
           <AskAiView
@@ -274,100 +432,62 @@ export default function App() {
             onToggleBookmark={handleToggleBookmark}
           />
         )}
-
-        {activeTab === 'duas' && (
-          <DuasView
-            bookmarks={bookmarks}
-            onToggleBookmark={handleToggleBookmark}
-            onAskAi={handleAskAi}
-          />
-        )}
-
-        {activeTab === 'tasbih' && <TasbihView tasbih={tasbih} setTasbih={setTasbih} />}
-
-        {activeTab === 'qibla' && (
-          <QiblaView
-            preferences={preferences}
-            setPreferences={setPreferences}
-            prayerTimes={prayerTimes}
-            completedPrayers={todayCompleted}
-            onTogglePrayer={handleTogglePrayer}
-          />
-        )}
-
-        {activeTab === 'saved' && (
-          <SavedView
-            bookmarks={bookmarks}
-            onRemove={(id) => setBookmarks((prev) => prev.filter((b) => b.id !== id))}
-            onNavigate={handleNavigate}
-          />
-        )}
       </main>
 
-      {/* Quiet Editorial Footer */}
+      {/* Quiet Footer */}
       <footer className="hidden md:block border-t border-black/[0.08] dark:border-white/[0.1] py-8 px-8">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4 text-xs text-[#56635F] dark:text-[#98A6A1]">
           <div className="flex items-center gap-4">
-            <span className="font-display text-lg font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+            <span className="font-display text-lg font-semibold text-[#0F5149] dark:text-[#74B8AB]">
               Noor
             </span>
-            <span>Daily Islamic companion & written prayers</span>
+            <span>Daily AI Muslim Companion · Quran, Prayer Times, Azan &amp; Duas</span>
           </div>
           <div className="flex items-center gap-6">
             <button
               type="button"
-              onClick={() => handleNavigate('prayers')}
-              className="hover:text-[#17211E] dark:hover:text-[#ECF0EE] transition-colors"
-            >
-              Written Prayers
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNavigate('quran')}
-              className="hover:text-[#17211E] dark:hover:text-[#ECF0EE] transition-colors"
-            >
-              Quran Audio
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNavigate('naat')}
-              className="hover:text-[#17211E] dark:hover:text-[#ECF0EE] transition-colors"
-            >
-              Naat &amp; Nasheed
-            </button>
-            <button
-              type="button"
               onClick={() => handleNavigate('qibla')}
-              className="hover:text-[#17211E] dark:hover:text-[#ECF0EE] transition-colors inline-flex items-center gap-1"
+              className="hover:text-[#17211E] dark:hover:text-[#ECF0EE] transition-colors cursor-pointer"
             >
-              <Compass className="w-3.5 h-3.5" />
-              Qibla
+              Qibla &amp; Times
             </button>
             <button
               type="button"
               onClick={() => handleNavigate('saved')}
-              className="hover:text-[#17211E] dark:hover:text-[#ECF0EE] transition-colors"
+              className="hover:text-[#17211E] dark:hover:text-[#ECF0EE] transition-colors cursor-pointer"
             >
               Saved ({bookmarks.length})
             </button>
             <button
               type="button"
-              onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
-              className="hover:text-[#17211E] dark:hover:text-[#ECF0EE] transition-colors inline-flex items-center gap-1.5"
+              onClick={() => setSettingsOpen(true)}
+              className="hover:text-[#17211E] dark:hover:text-[#ECF0EE] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
             >
-              {theme === 'light' ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
+              <Settings className="w-3.5 h-3.5" />
+              Settings
+            </button>
+            <button
+              type="button"
+              onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+              className="hover:text-[#17211E] dark:hover:text-[#ECF0EE] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              {theme === 'light' ? (
+                <Moon className="w-3.5 h-3.5" />
+              ) : (
+                <Sun className="w-3.5 h-3.5" />
+              )}
               {theme === 'light' ? 'Dark mode' : 'Light mode'}
             </button>
           </div>
         </div>
       </footer>
 
-      {/* Mobile Bottom Tab Bar */}
+      {/* Mobile Bottom Tab Bar — Bayanat right after Tasbih */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/95 dark:bg-[#141E1B]/95 backdrop-blur-md border-t border-black/[0.08] dark:border-white/[0.1] grid grid-cols-6"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/95 dark:bg-[#141E1B]/95 backdrop-blur-md border-t border-black/[0.08] dark:border-white/[0.1] grid grid-cols-7 px-0.5"
       >
-        {MOBILE_TABS.map((tab) => {
+        {MOBILE_NAV.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
           return (
@@ -375,18 +495,47 @@ export default function App() {
               key={tab.id}
               type="button"
               onClick={() => handleNavigate(tab.id)}
-              className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-0.5 transition-colors ${
+              className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-0.5 transition-colors cursor-pointer ${
                 active
                   ? 'text-[#0F5149] dark:text-[#74B8AB]'
                   : 'text-[#56635F] dark:text-[#98A6A1]'
               }`}
             >
-              <Icon className="w-[18px] h-[18px]" />
-              <span className="text-[10px] font-medium whitespace-nowrap">{tab.label}</span>
+              <Icon className="w-[18px] h-[18px] shrink-0" />
+              <span className="text-[10px] font-medium leading-tight whitespace-nowrap">
+                {tab.label}
+              </span>
             </button>
           );
         })}
       </nav>
+
+      {/* Live Azan Alert Modal when prayer time completes */}
+      {activeAzanAlert && (
+        <AzanAlertModal
+          prayerName={activeAzanAlert.prayerName}
+          prayerTime={activeAzanAlert.prayerTime}
+          voice={azanPrefs.voice}
+          autoPlay={azanPrefs.autoPlay}
+          onChangeVoice={handleChangeAzanVoice}
+          onMarkPrayed={handleMarkPrayerDone}
+          onDismiss={() => setActiveAzanAlert(null)}
+        />
+      )}
+
+      {/* Settings Modal */}
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        preferences={preferences}
+        setPreferences={setPreferences}
+        prayerTimes={prayerTimes}
+        theme={theme}
+        onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+        bookmarkCount={bookmarks.length}
+        onNavigate={handleNavigate}
+        onTestAzan={handleTestAzan}
+      />
     </div>
   );
 }

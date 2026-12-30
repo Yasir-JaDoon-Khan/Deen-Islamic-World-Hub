@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
+  BellRing,
   Bookmark,
   BookOpen,
   CheckCircle2,
@@ -9,6 +10,7 @@ import {
   MapPin,
   MessageCircle,
   RotateCcw,
+  Settings,
   SlidersHorizontal,
 } from 'lucide-react';
 import {
@@ -29,6 +31,8 @@ import {
 } from '../lib/prayerTimes';
 import { SALAH_STEPS } from '../data/salahData';
 import { LocationPicker } from './LocationPicker';
+import { AzanSettingsPanel } from './AzanSettingsPanel';
+import { resolveAzanPreferences } from '../lib/azan';
 import heroCourtyardImg from '../assets/images/hero_courtyard_1798453514305.jpg';
 import quranDeskImg from '../assets/images/quran_desk_1798453514611.jpg';
 import geometricDetailImg from '../assets/images/geometric_detail_1798453514901.jpg';
@@ -65,6 +69,8 @@ interface TodayViewProps {
   onToggleBookmark: (item: Omit<BookmarkItem, 'savedAt'>) => void;
   onNavigate: (tab: ViewTab) => void;
   onAskAi: (prompt: string, mode: CompanionMode) => void;
+  onTestAzan: (prayerName?: PrayerName) => void;
+  onOpenSettings: () => void;
 }
 
 export const TodayView: React.FC<TodayViewProps> = ({
@@ -79,9 +85,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
   onToggleBookmark,
   onNavigate,
   onAskAi,
+  onTestAzan,
+  onOpenSettings,
 }) => {
   const { location, manualTimes, timeOffsets } = preferences;
+  const azanPrefs = resolveAzanPreferences(preferences.azan);
   const [editingTimes, setEditingTimes] = useState(false);
+  const [showAzanPanel, setShowAzanPanel] = useState(false);
   const [showLocationPicker, setShowLocationPicker] = useState(false);
   const [quickQuestion, setQuickQuestion] = useState('');
 
@@ -299,38 +309,46 @@ export const TodayView: React.FC<TodayViewProps> = ({
             )}
             <button
               type="button"
-              onClick={() => setShowLocationPicker((v) => !v)}
-              className={`min-h-[38px] px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
-                showLocationPicker
-                  ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412]'
-                  : 'bg-[#E7F0EE] dark:bg-[#5FA89A]/15 text-[#0F5149] dark:text-[#74B8AB]'
-              }`}
+              onClick={onOpenSettings}
+              className="min-h-[38px] px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer bg-[#E7F0EE] dark:bg-[#5FA89A]/15 text-[#0F5149] dark:text-[#74B8AB] hover:bg-[#D7E6E2] dark:hover:bg-[#5FA89A]/25"
             >
-              <MapPin className="w-3.5 h-3.5" />
-              {showLocationPicker ? 'Close city' : 'Change city'}
+              <Settings className="w-3.5 h-3.5" />
+              Settings
             </button>
             <button
               type="button"
-              onClick={() => setEditingTimes((v) => !v)}
-              className={`min-h-[38px] px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
-                editingTimes
+              onClick={() => {
+                setShowAzanPanel((v) => !v);
+                setEditingTimes(false);
+                setShowLocationPicker(false);
+              }}
+              className={`min-h-[38px] px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                showAzanPanel
                   ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412]'
                   : 'bg-[#E7F0EE] dark:bg-[#5FA89A]/15 text-[#0F5149] dark:text-[#74B8AB]'
               }`}
             >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              {editingTimes ? 'Done' : 'Change times'}
+              <BellRing className="w-3.5 h-3.5" />
+              Azan {azanPrefs.enabled ? 'On' : 'Off'}
             </button>
             <button
               type="button"
               onClick={() => onNavigate('qibla')}
-              className="text-sm font-medium text-[#0F5149] dark:text-[#74B8AB] hover:underline underline-offset-4 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+              className="text-sm font-medium text-[#0F5149] dark:text-[#74B8AB] hover:underline underline-offset-4 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
             >
               Qibla
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
         </div>
+
+        {showAzanPanel && (
+          <AzanSettingsPanel
+            azan={preferences.azan}
+            onChange={(nextAzan) => setPreferences((prev) => ({ ...prev, azan: nextAzan }))}
+            onTestAlert={() => onTestAzan(nextPrayer.name)}
+          />
+        )}
 
         {showLocationPicker && (
           <div className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] p-4 space-y-2.5">
@@ -355,6 +373,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   location: loc,
                   method: loc.country === 'Pakistan' ? 'KARACHI' : prev.method,
                   asrJuristic: loc.country === 'Pakistan' ? 'HANAFI' : prev.asrJuristic,
+                  manualTimes:
+                    loc.id === 'islamabad' || loc.name.toLowerCase().includes('islamabad')
+                      ? { ...(prev.manualTimes || {}), Dhuhr: '13:00', Asr: '15:30', Maghrib: '17:15' }
+                      : prev.manualTimes,
                 }));
                 setShowLocationPicker(false);
               }}
@@ -696,7 +718,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <ArrowRight className="w-4 h-4 opacity-60 group-hover:translate-x-0.5 transition-transform" />
           </h3>
           <p className="text-sm text-[#56635F] dark:text-[#98A6A1]">
-            Imam-e-Kaaba recitations (Sudais, Shuraim, Al-Muaiqly) plus Alafasy &amp; Abdul Basit.
+            One-tap tilawat by Imam-e-Kaaba (Sudais, Al-Dosari, Al-Muaiqly, Shuraim), Alafasy, Al-Ghamdi, Al-Qatami &amp; Abdul Basit.
           </p>
         </button>
 

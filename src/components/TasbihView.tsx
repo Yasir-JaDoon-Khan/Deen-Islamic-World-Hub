@@ -63,6 +63,9 @@ export const TasbihView: React.FC<TasbihViewProps> = ({ tasbih, setTasbih }) => 
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [repeatAudio, setRepeatAudio] = useState(false);
+  const [dhikrCategory, setDhikrCategory] = useState<
+    'All' | 'Essential' | 'Respect & Honor' | 'Barakah' | 'Peace & Protection'
+  >('All');
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const tapBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -84,6 +87,11 @@ export const TasbihView: React.FC<TasbihViewProps> = ({ tasbih, setTasbih }) => 
   const radius = 112;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - progress);
+
+  const filteredPresets = useMemo(() => {
+    if (dhikrCategory === 'All') return DHIKR_PRESETS;
+    return DHIKR_PRESETS.filter((p) => p.category === dhikrCategory);
+  }, [dhikrCategory]);
 
   const filteredNames = useMemo(() => {
     const q = nameQuery.trim().toLowerCase();
@@ -359,37 +367,63 @@ export const TasbihView: React.FC<TasbihViewProps> = ({ tasbih, setTasbih }) => 
         </div>
 
         {/* Dhikr Presets */}
-        <div className="lg:col-span-5 bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] divide-y divide-black/[0.06] dark:divide-white/[0.08]">
-          {DHIKR_PRESETS.map((preset) => {
-            const active = !selectedName && preset.id === tasbih.presetId;
-            return (
+        <div className="lg:col-span-5 bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] overflow-hidden flex flex-col">
+          <div className="p-3 border-b border-black/[0.08] dark:border-white/[0.1] flex items-center gap-1.5 overflow-x-auto">
+            {(
+              ['All', 'Respect & Honor', 'Barakah', 'Essential', 'Peace & Protection'] as const
+            ).map((cat) => (
               <button
-                key={preset.id}
+                key={cat}
                 type="button"
-                onClick={() => selectPreset(preset.id, preset.defaultTarget)}
-                className={`w-full p-4 sm:px-5 text-left transition-colors flex items-center justify-between gap-4 ${
-                  active
-                    ? 'bg-[#E7F0EE] dark:bg-[#5FA89A]/15'
-                    : 'hover:bg-[#F6F7F5] dark:hover:bg-[#1B2724]'
+                onClick={() => setDhikrCategory(cat)}
+                className={`min-h-[32px] px-3 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  dhikrCategory === cat
+                    ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412]'
+                    : 'bg-[#EFF2F0] dark:bg-[#1B2724] text-[#56635F] dark:text-[#98A6A1] hover:text-[#17211E] dark:hover:text-[#ECF0EE]'
                 }`}
               >
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#17211E] dark:text-[#ECF0EE]">
-                    {preset.transliteration}
-                  </p>
-                  <p className="text-xs text-[#56635F] dark:text-[#98A6A1] truncate">
-                    {preset.meaning} · {preset.defaultTarget}×
-                  </p>
-                </div>
-                <p
-                  dir="rtl"
-                  className="font-arabic text-xl text-[#0F5149] dark:text-[#74B8AB] shrink-0"
-                >
-                  {preset.arabic}
-                </p>
+                {cat === 'Peace & Protection' ? 'Peace' : cat}
               </button>
-            );
-          })}
+            ))}
+          </div>
+
+          <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08] max-h-[540px] overflow-y-auto">
+            {filteredPresets.map((preset) => {
+              const active = !selectedName && preset.id === tasbih.presetId;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => selectPreset(preset.id, preset.defaultTarget)}
+                  className={`w-full p-4 sm:px-5 text-left transition-colors flex items-center justify-between gap-3 cursor-pointer ${
+                    active
+                      ? 'bg-[#E7F0EE] dark:bg-[#5FA89A]/15'
+                      : 'hover:bg-[#F6F7F5] dark:hover:bg-[#1B2724]'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+                      {preset.transliteration}
+                    </p>
+                    <p className="text-xs text-[#56635F] dark:text-[#98A6A1] leading-snug">
+                      {preset.meaning} · {preset.defaultTarget}×
+                    </p>
+                    {preset.category && preset.category !== 'Essential' && (
+                      <p className="text-[11px] font-medium text-[#967232] dark:text-[#C9A45C] mt-0.5">
+                        {preset.category}
+                      </p>
+                    )}
+                  </div>
+                  <p
+                    dir="rtl"
+                    className="font-arabic text-xl text-[#0F5149] dark:text-[#74B8AB] shrink-0 text-right max-w-[44%] leading-relaxed"
+                  >
+                    {preset.arabic}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 

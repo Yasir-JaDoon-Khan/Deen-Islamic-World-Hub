@@ -13,16 +13,86 @@ export interface NaatTrack {
   note: string;
   /** Verified direct HTTP 200 audio/mpeg stream URL. Omitted when no open archive MP3 exists. */
   audioUrl?: string;
-  /** Optional short opening lines when displaying a read-along entry without a hosted MP3. */
+  /** Optional official YouTube nocookie embed URL for original audio/video releases not hosted as open MP3s. */
+  youtubeEmbedUrl?: string;
+  /** Optional second official YouTube version switcher label & embed URL. */
+  youtubeVersions?: Array<{ label: string; embedUrl: string }>;
+  /** Optional short opening lines when displaying lyrics alongside a Naat. */
   openingLines?: string[];
-  /** Optional text recited via server-side /api/tts when no open-archive studio MP3 is hosted. */
-  ttsText?: string;
-  ttsLang?: 'ur' | 'ar';
   featured?: boolean;
 }
 
 // Every audioUrl below was verified live HTTP 200 audio/mpeg with Accept-Ranges: bytes.
 export const FAMOUS_NAAT_TRACKS: NaatTrack[] = [
+  // Featured #1 — Official Original YouTube Audio/Video: Ae Mere Pyare Baba Jaan (Main Banunga Hafiz-e-Quran)
+  {
+    id: 'main-bhi-madarse-jaunga-roohani',
+    title: 'Ae Mere Pyare Baba Jaan — Main Banunga Hafiz-e-Quran',
+    arabicOrUrduTitle: 'اے میرے پیارے بابا جان، بنوں گا میں حافظ قرآن',
+    reciter: 'Hammad Roohani & Roohani Kidz (Kalam: Mufti Kausar Roohani)',
+    country: 'Pakistan',
+    flag: '🇵🇰',
+    language: 'Urdu',
+    kind: 'Naat',
+    durationLabel: 'YouTube Audio',
+    note: 'Official original YouTube release — play directly inside Noor below with lyrics, or switch between Roohani Kidz and Kalam-e-Saad.',
+    youtubeEmbedUrl: 'https://www.youtube-nocookie.com/embed/egi0W1QkkY4?rel=0&modestbranding=1',
+    youtubeVersions: [
+      {
+        label: 'Original · Roohani Kidz',
+        embedUrl: 'https://www.youtube-nocookie.com/embed/egi0W1QkkY4?rel=0&modestbranding=1',
+      },
+      {
+        label: 'Version 2 · Kalam-e-Saad',
+        embedUrl: 'https://www.youtube-nocookie.com/embed/h2rRMsejw4U?rel=0&modestbranding=1',
+      },
+    ],
+    featured: true,
+    openingLines: [
+      'Aey mere pyare baba jaan, mere dil mein hai armaan',
+      'Main bhi madarse jaunga, banunga main Hafiz-e-Quran',
+      'Ek ek aayah padhunga main, darja ba darja chadhunga main',
+      'Hifz-e-Quran sa’adat hai, dono jahan ki rahat hai',
+      'Maa baap ka sar ooncha hoga, taaj-e-izzat pehnaunga',
+    ],
+  },
+
+  // Featured #2 — Original Direct MP3: Mujhe Bhi Hafiz-e-Quran Banna Hai (Hafiz Ayan Yaseen)
+  {
+    id: 'main-banunga-hafiz-e-quran',
+    title: 'Mujhe Bhi Hafiz-e-Quran Banna Hai',
+    arabicOrUrduTitle: 'مجھے بھی حافظِ قرآن بننا ہے',
+    reciter: 'Hafiz Ayan Yaseen (Original Naat)',
+    country: 'Pakistan',
+    flag: '🇵🇰',
+    language: 'Urdu',
+    kind: 'Naat',
+    durationLabel: 'Original MP3',
+    note: 'Original studio Naat audio performed by Hafiz Ayan Yaseen — tap Save Offline to listen without internet, or watch the video online.',
+    audioUrl:
+      'https://www.naatsharif.com/download-mp3/hafiz-ayan-yaseen/mujhe-bhi-hafiz-e-quran-banna-hai.mp3',
+    youtubeEmbedUrl: 'https://www.youtube-nocookie.com/embed/h2rRMsejw4U?rel=0&modestbranding=1',
+    featured: true,
+  },
+
+  // Featured #3 — Original Audio MP3: Mai Bhi Roze Rakhunga (Hammad Roohani)
+  {
+    id: 'mai-bhi-roze-rakhunga-roohani',
+    title: 'Mai Bhi Roze Rakhunga',
+    arabicOrUrduTitle: 'میں بھی روزے رکھوں گا',
+    reciter: 'Hammad Roohani (Original Naat)',
+    country: 'Pakistan',
+    flag: '🇵🇰',
+    language: 'Urdu',
+    kind: 'Naat',
+    durationLabel: 'Original MP3',
+    note: 'Original beloved children’s Islamic kalam performed by Hammad Roohani — direct MP3 (saveable offline) plus official HD video.',
+    audioUrl:
+      'https://archive.org/download/lawaih-naat-hammad-roohani/mai-bhi-roze-rakhunga-23fc9c7f.mp3',
+    youtubeEmbedUrl: 'https://www.youtube-nocookie.com/embed/FSB9ZOPU7BE?rel=0&modestbranding=1',
+    featured: true,
+  },
+
   // Ayatul Kursi (Imam-e-Kaaba)
   {
     id: 'ayatul-kursi-sudais',
@@ -53,6 +123,7 @@ export const FAMOUS_NAAT_TRACKS: NaatTrack[] = [
     note: 'World-famous devotional nasheed celebrating gratitude and praise of Allah.',
     audioUrl:
       'https://archive.org/download/HasbiRabbiSamiYusuf_201712/Hasbi%20Rabbi%2CSami%20Yusuf.mp3',
+    youtubeEmbedUrl: 'https://www.youtube-nocookie.com/embed/QFmPvZ_C1lY?rel=0&modestbranding=1',
   },
   {
     id: 'tajdar-e-haram',
@@ -67,6 +138,7 @@ export const FAMOUS_NAAT_TRACKS: NaatTrack[] = [
     note: 'Timeless beloved tribute of devotion and longing for Madinah.',
     audioUrl:
       'https://archive.org/download/TajdarEHaramHoNigahEKaram/Tajdar%20e%20Haram%20Ho%20Nigah%20e%20Karam.mp3',
+    youtubeEmbedUrl: 'https://www.youtube-nocookie.com/embed/a18py61_F_w?rel=0&modestbranding=1',
   },
   {
     id: 'ya-nabi-salam-alaika',
@@ -81,6 +153,17 @@ export const FAMOUS_NAAT_TRACKS: NaatTrack[] = [
     note: 'One of the most recognized Arabic salutations upon the Prophet ﷺ.',
     audioUrl:
       'https://archive.org/download/6-ya-nabi-salam-alaika/6-ya-nabi-salam-alaika.mp3',
+    youtubeEmbedUrl: 'https://www.youtube-nocookie.com/embed/Vqfy4ScRXFQ?rel=0&modestbranding=1',
+    youtubeVersions: [
+      {
+        label: 'Arabic Official',
+        embedUrl: 'https://www.youtube-nocookie.com/embed/Vqfy4ScRXFQ?rel=0&modestbranding=1',
+      },
+      {
+        label: 'International Official',
+        embedUrl: 'https://www.youtube-nocookie.com/embed/eLFW---YSWE?rel=0&modestbranding=1',
+      },
+    ],
   },
   {
     id: 'tala-al-badru-madinah',
@@ -199,6 +282,7 @@ export const FAMOUS_NAAT_TRACKS: NaatTrack[] = [
     note: 'One of the most streamed modern Arabic salawat nasheeds worldwide.',
     audioUrl:
       'https://archive.org/download/maher-zain-mawlaya-arabic-maher-zain/Maher%20Zain%20-%20Mawlaya%20(Arabic)%20%20%D9%85%D8%A7%D9%87%D8%B1%20%D8%B2%D9%8A%D9%86%20-%20%D9%85%D9%88%D9%84%D8%A7%D9%8A%20-%20Maher%20Zain.mp3',
+    youtubeEmbedUrl: 'https://www.youtube-nocookie.com/embed/UzUEG5JBhJY?rel=0&modestbranding=1',
   },
 
   // Palestine
@@ -631,6 +715,7 @@ export const FAMOUS_NAAT_TRACKS: NaatTrack[] = [
     note: 'Iconic heartfelt supplication asking Allah for sincerity and a pure heart.',
     audioUrl:
       'https://archive.org/download/AhnafMedia-Audios-Naat-Junaid-Jamshed/MeraDilBadalDe.mp3',
+    youtubeEmbedUrl: 'https://www.youtube-nocookie.com/embed/l3hHUwc1cAk?rel=0&modestbranding=1',
   },
   {
     id: 'mustafa-jaan-e-rehmat',
@@ -659,6 +744,7 @@ export const FAMOUS_NAAT_TRACKS: NaatTrack[] = [
     note: 'Beloved refrain from Qasida Burda Sharif sending constant peace and blessings.',
     audioUrl:
       'https://archive.org/download/MaulaYaSalliWaSallim_201610/Maula%20Ya%20Salli%20Wa%20Sallim%20by%20Owais%20Qadri.mp3',
+    youtubeEmbedUrl: 'https://www.youtube-nocookie.com/embed/J5WRWtllFu8?rel=0&modestbranding=1',
   },
   {
     id: 'ilahi-teri-chokhat-pe',
@@ -687,28 +773,6 @@ export const FAMOUS_NAAT_TRACKS: NaatTrack[] = [
     note: 'Famous kalam celebrating spiritual closeness to the Prophet ﷺ regardless of distance.',
     audioUrl:
       'https://archive.org/download/FaslonKoTakalluf/Faslon%20Ko%20Takalluf%20Hai.mp3',
-  },
-  {
-    id: 'main-banunga-hafiz-e-quran',
-    title: 'Main Banunga Hafiz-e-Quran',
-    arabicOrUrduTitle: 'میں بھی مدرسے جاؤں گا، بنوں گا میں حافظ قرآن',
-    reciter: 'Mufti Kausar Roohani (Kalam)',
-    country: 'Pakistan',
-    flag: '🇵🇰',
-    language: 'Urdu',
-    kind: 'Naat',
-    durationLabel: 'Recitation',
-    note: 'Popular children’s Islamic nazm about memorizing the Quran. Plays as spoken Urdu recitation here (studio sung MP3 is not hosted on the open audio archive).',
-    featured: true,
-    ttsLang: 'ur',
-    ttsText:
-      'اے میرے پیارے بابا جان، میرے دل میں ہے ارمان۔ میں بھی مدرسے جاؤں گا، بنوں گا میں حافظ قرآن۔ ایک ایک آیت پڑھوں گا میں، درجہ بدرجہ چڑھوں گا میں۔ حفظ قرآن سعادت ہے، دونوں جہان کی راحت ہے۔ اے میرے پیارے بابا جان، میرے دل میں ہے ارمان۔ میں بھی مدرسے جاؤں گا، بنوں گا میں حافظ قرآن۔',
-    openingLines: [
-      'Aey mere pyare baba jaan, mere dil mein hai armaan',
-      'Main bhi madarse jaunga, banunga main Hafiz-e-Quran',
-      'Ek ek aayah padhunga main, darja ba darja chadhunga main',
-      'Hifz-e-Quran sa’adat hai, dono jahan ki rahat hai',
-    ],
   },
   {
     id: 'wo-mera-nabi-hai',
@@ -807,6 +871,17 @@ export const FAMOUS_NAAT_TRACKS: NaatTrack[] = [
     note: 'Beloved Urdu prayer poem asking Allah for guidance, compassion, and light.',
     audioUrl:
       'https://archive.org/download/lab-pe-aati-hai-dua-banke-tamanna-meri/Lab_Pe_Aati_Hai_Dua_Banke_Tamanna_Meri.mp3',
+    youtubeEmbedUrl: 'https://www.youtube-nocookie.com/embed/PrcALd6MqMI?rel=0&modestbranding=1',
+    youtubeVersions: [
+      {
+        label: 'Ayisha Abdul Basith',
+        embedUrl: 'https://www.youtube-nocookie.com/embed/PrcALd6MqMI?rel=0&modestbranding=1',
+      },
+      {
+        label: 'Muazzam Ali Mirza',
+        embedUrl: 'https://www.youtube-nocookie.com/embed/rfLP5UgWXVM?rel=0&modestbranding=1',
+      },
+    ],
   },
   {
     id: 'subhe-madina',

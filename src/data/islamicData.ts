@@ -227,13 +227,35 @@ export const CURATED_DUAS: DuaItem[] = [
 ];
 
 export const DHIKR_PRESETS: DhikrPreset[] = [
-  { id: 'subhanallah', arabic: 'سُبْحَانَ اللَّهِ', transliteration: 'SubhanAllah', meaning: 'Glory be to Allah', defaultTarget: 33 },
-  { id: 'alhamdulillah', arabic: 'الْحَمْدُ لِلَّهِ', transliteration: 'Alhamdulillah', meaning: 'All praise is due to Allah', defaultTarget: 33 },
-  { id: 'allahuakbar', arabic: 'اللَّهُ أَكْبَرُ', transliteration: 'Allahu Akbar', meaning: 'Allah is the Greatest', defaultTarget: 34 },
-  { id: 'astaghfirullah', arabic: 'أَسْتَغْفِرُ اللَّهَ', transliteration: 'Astaghfirullah', meaning: 'I seek forgiveness from Allah', defaultTarget: 100 },
-  { id: 'lailaha', arabic: 'لَا إِلَهَ إِلَّا اللَّهُ', transliteration: 'La ilaha illallah', meaning: 'There is no deity worthy of worship except Allah', defaultTarget: 100 },
-  { id: 'bihamdihi', arabic: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', transliteration: 'SubhanAllahi wa bihamdihi', meaning: 'Glory be to Allah and praise Him', defaultTarget: 100 },
-  { id: 'salawat', arabic: 'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ', transliteration: 'Allahumma salli ala Muhammad', meaning: 'O Allah, send blessings upon Muhammad', defaultTarget: 33 },
+  { id: 'subhanallah', arabic: 'سُبْحَانَ اللَّهِ', transliteration: 'SubhanAllah', meaning: 'Glory be to Allah', defaultTarget: 33, category: 'Essential' },
+  { id: 'alhamdulillah', arabic: 'الْحَمْدُ لِلَّهِ', transliteration: 'Alhamdulillah', meaning: 'All praise is due to Allah', defaultTarget: 33, category: 'Essential' },
+  { id: 'allahuakbar', arabic: 'اللَّهُ أَكْبَرُ', transliteration: 'Allahu Akbar', meaning: 'Allah is the Greatest', defaultTarget: 34, category: 'Essential' },
+  { id: 'astaghfirullah', arabic: 'أَسْتَغْفِرُ اللَّهَ', transliteration: 'Astaghfirullah', meaning: 'I seek forgiveness from Allah', defaultTarget: 100, category: 'Essential' },
+  { id: 'lailaha', arabic: 'لَا إِلَهَ إِلَّا اللَّهُ', transliteration: 'La ilaha illallah', meaning: 'There is no deity worthy of worship except Allah', defaultTarget: 100, category: 'Essential' },
+  { id: 'bihamdihi', arabic: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', transliteration: 'SubhanAllahi wa bihamdihi', meaning: 'Glory be to Allah and praise Him', defaultTarget: 100, category: 'Essential' },
+  { id: 'salawat', arabic: 'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ', transliteration: 'Allahumma salli ala Muhammad', meaning: 'O Allah, send blessings upon Muhammad', defaultTarget: 33, category: 'Essential' },
+
+  // Respect & Honor (Izzat)
+  { id: 'ya-muizz', arabic: 'يَا مُعِزُّ', transliteration: 'Ya Mu’izz', meaning: 'O Giver of Honor & Respect — for dignity and izzat', defaultTarget: 100, category: 'Respect & Honor' },
+  { id: 'ya-aziz', arabic: 'يَا عَزِيزُ', transliteration: 'Ya Aziz', meaning: 'O Almighty, Most Honored — for strength and respect', defaultTarget: 41, category: 'Respect & Honor' },
+  { id: 'ya-kareem', arabic: 'يَا كَرِيمُ', transliteration: 'Ya Kareem', meaning: 'O Most Generous & Noble — for grace and honor', defaultTarget: 100, category: 'Respect & Honor' },
+  { id: 'tuizzu', arabic: 'وَتُعِزُّ مَن تَشَاءُ', transliteration: 'Wa tu’izzu man tasha’', meaning: 'You honor whom You will (Quran 3:26) — for lasting respect', defaultTarget: 33, category: 'Respect & Honor' },
+  { id: 'izzat-dua', arabic: 'اللَّهُمَّ ارْزُقْنِي عِزَّةً وَوَقَارًا', transliteration: 'Allahummar-zuqni ‘izzatan wa waqara', meaning: 'O Allah, grant me true dignity, respect, and calm grace', defaultTarget: 33, category: 'Respect & Honor' },
+  { id: 'respect-parents', arabic: 'رَبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا', transliteration: 'Rabbir-hamhuma kama rabbayani saghira', meaning: 'Respect & mercy for parents — My Lord, have mercy on them', defaultTarget: 33, category: 'Respect & Honor' },
+
+  // Barakah for Respect & Abundance
+  { id: 'barakah-respect', arabic: 'اللَّهُمَّ بَارِكْ لِي فِي عِزَّتِي وَوَقَارِي', transliteration: 'Allahumma barik li fi ‘izzati wa waqari', meaning: 'Barakah for respect — O Allah, bless me with honor and dignity', defaultTarget: 33, category: 'Barakah' },
+  { id: 'barakah-rizq', arabic: 'اللَّهُمَّ بَارِكْ لِي فِي رِزْقِي', transliteration: 'Allahumma barik li fi rizqi', meaning: 'O Allah, place barakah and blessing in my sustenance', defaultTarget: 33, category: 'Barakah' },
+  { id: 'ya-razzaq', arabic: 'يَا رَزَّاقُ يَا فَتَّاحُ', transliteration: 'Ya Razzaq, Ya Fattah', meaning: 'O Provider, O Opener — for barakah, doors of goodness & respect', defaultTarget: 100, category: 'Barakah' },
+  { id: 'ya-wahhab', arabic: 'يَا وَهَّابُ', transliteration: 'Ya Wahhab', meaning: 'O Bestower of Gifts — for abundant barakah and honor', defaultTarget: 100, category: 'Barakah' },
+  { id: 'barakah-home', arabic: 'اللَّهُمَّ بَارِكْ لَنَا فِي أَهْلِنَا وَوَقْتِنَا', transliteration: 'Allahumma barik lana fi ahlina wa waqtina', meaning: 'O Allah, bless our family, our time, and our home', defaultTarget: 33, category: 'Barakah' },
+  { id: 'allahumma-barik', arabic: 'بَارَكَ اللَّهُ فِيكَ', transliteration: 'BarakAllahu feek', meaning: 'May Allah place His blessings in you — spreading barakah & respect', defaultTarget: 33, category: 'Barakah' },
+
+  // Peace, Gratitude & Protection
+  { id: 'hasbunallah', arabic: 'حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ', transliteration: 'HasbunAllahu wa ni’mal wakeel', meaning: 'Allah is sufficient for us and the best Disposer of affairs', defaultTarget: 100, category: 'Peace & Protection' },
+  { id: 'hawqala', arabic: 'لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ', transliteration: 'La hawla wa la quwwata illa billah', meaning: 'There is no power nor strength except through Allah', defaultTarget: 100, category: 'Peace & Protection' },
+  { id: 'ya-salaam', arabic: 'يَا سَلَامُ', transliteration: 'Ya Salaam', meaning: 'O Source of Peace — for calm hearts and harmony', defaultTarget: 100, category: 'Peace & Protection' },
+  { id: 'ya-latif', arabic: 'يَا لَطِيفُ', transliteration: 'Ya Latif', meaning: 'O Subtle, Most Gentle — for ease in every hardship', defaultTarget: 100, category: 'Peace & Protection' },
 ];
 
 export const AI_STARTERS_BY_MODE: Record<string, string[]> = {

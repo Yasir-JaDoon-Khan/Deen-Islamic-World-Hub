@@ -27,12 +27,12 @@ class AppErrorBoundary extends React.Component<
           <div className="max-w-md text-center space-y-4">
             <h1 className="font-display text-3xl font-semibold">Something interrupted Noor</h1>
             <p className="text-sm text-[#56635F] dark:text-[#98A6A1]">
-              Please reload the page to restore your prayers, Quran audio, and settings.
+              Please reload the page to return to your prayers, Quran, duas, and bayanat.
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="min-h-[42px] px-5 rounded-xl bg-[#0F5149] text-white text-sm font-semibold hover:bg-[#0B3F39] transition-colors cursor-pointer"
+              className="min-h-[42px] px-5 rounded-xl bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412] text-sm font-semibold hover:bg-[#0B3F39] dark:hover:bg-[#74B8AB] transition-colors cursor-pointer"
             >
               Reload app
             </button>

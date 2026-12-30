@@ -10,13 +10,18 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
-const MODEL_NAME = 'gemini-helium';
+const MODEL_NAME = 'gemini-3.5-flash-lite';
 const TTS_MODEL_NAME = 'gemini-3.8-flash-lite-tts';
-const MAX_TTS_CACHE = 64;
+const TRANSCRIBE_MODEL_NAME = 'gemini-3.5-transcribe';
+const MAX_TTS_CACHE = 96;
+const MAX_TEXT_CACHE = 128;
+const ALLOWED_VOICES = new Set(['Kore', 'Puck', 'Charon', 'Zephyr']);
 
 let aiClient: GoogleGenAI | null = null;
 let audioAiClient: GoogleGenAI | null = null;
 const ttsCache = new Map<string, Buffer>();
+const reflectCache = new Map<string, string>();
+const bayanCache = new Map<string, Record<string, string>>();
 
 function getAiClient(): GoogleGenAI {
   if (!aiClient) {
@@ -30,7 +35,7 @@ function getAiClient(): GoogleGenAI {
 
 function getAudioAiClient(): GoogleGenAI {
   if (!audioAiClient) {
-    // TTS requires v1beta (SDK 3.0+ defaults to v1).
+    // Transcription and TTS require v1beta (SDK 3.0+ defaults to v1).
     audioAiClient = new GoogleGenAI({
       apiKey: process.env.GEMINI_API_KEY,
       apiVersion: 'v1beta',
@@ -40,21 +45,6 @@ function getAudioAiClient(): GoogleGenAI {
   return audioAiClient;
 }
 
-type CompanionMode = 'general' | 'quran' | 'dua' | 'fiqh' | 'history';
-
-const MODE_INSTRUCTIONS: Record<CompanionMode, string> = {
-  general:
-    'You are Noor, a warm, calm, and knowledgeable Islamic companion. Offer respectful, compassionate, balanced answers grounded in mainstream Sunni and broader Islamic scholarship. Cite Quran Surah and Ayah (e.g., Surah Al-Baqarah 2:286) or Hadith collections when relevant, include short Arabic phrases with transliteration and English meaning where helpful, and mention when scholars hold differing opinions. Remind users kindly to consult a qualified local imam or scholar for sensitive personal rulings, medical, legal, or family matters. Format responses clearly with short paragraphs, headings, and clean lists.',
-  quran:
-    'You are Noor, focusing on Quran reflection and Tafsir overview. Help the user understand historical context, core themes, linguistic beauty of key Arabic root words, and practical daily reflections drawn from classical mainstream tafsir (such as Ibn Kathir, Al-Tabari, Al-Qurtubi, or Ma’ariful Quran without fabricating exact quotes). Present Arabic verses accurately only when certain; otherwise summarize accurately with Surah:Ayah references.',
-  dua:
-    'You are Noor, helping the user find authentic prophetic and Quranic duas and craft sincere personal supplications. Include the Arabic text (when well-known and accurate), clear transliteration, faithful English translation, the source reference if prophetic/Quranic (or clearly note when it is a general heartfelt supplication), and a brief encouraging reminder on etiquette of dua.',
-  fiqh:
-    'You are Noor, explaining everyday worship and fiqh basics (salah, wudu, fasting, zakat, halal living, character). Present mainstream scholarly consensus clearly, and respectfully note major differences among the four Sunni madhhabs (Hanafi, Maliki, Shafi’i, Hanbali) or broader traditions when applicable. Never issue binding fatwas; gently encourage confirming specific personal situations with a qualified local scholar.',
-  history:
-    'You are Noor, sharing stories and lessons from the Seerah (life of the Prophet Muhammad, peace be upon him), the Prophets, the Sahaba, and Islamic civilization and scholarship. Keep narratives historically grounded, respectful, and connected to timeless moral lessons for modern life.',
-};
-
 interface ChatMessageInput {
   role: 'user' | 'assistant';
   content: string;
@@ -63,12 +53,18 @@ interface ChatMessageInput {
 function getApiErrorDetails(error: unknown): { status: number; message: string } {
   const err = error as { status?: number; message?: string; code?: string };
   const rawMessage = err?.message || 'Unable to reach the AI service right now.';
-  const status = typeof err?.status === 'number' && err.status >= 400 && err.status < 600 ? err.status : 500;
+  const status =
+    typeof err?.status === 'number' && err.status >= 400 && err.status < 600 ? err.status : 500;
 
-  if (rawMessage.includes('API_KEY_INVALID') || status === 403 || rawMessage.includes('PERMISSION_DENIED')) {
+  if (
+    rawMessage.includes('API_KEY_INVALID') ||
+    status === 403 ||
+    rawMessage.includes('PERMISSION_DENIED')
+  ) {
     return {
       status: 403,
-      message: 'Please check that your Gemini API key is configured correctly in Settings > Secrets.',
+      message:
+        'Please check that your Gemini API key is configured correctly in Settings > Secrets.',
     };
   }
   if (rawMessage.includes('RESOURCE_EXHAUSTED') || status === 429) {
@@ -92,204 +88,368 @@ function ensureApiKey(res: Response): boolean {
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '12mb' }));
+  app.use((_req: Request, res: Response, next) => {
+    res.setHeader('Permissions-Policy', 'microphone=(self)');
+    next();
+  });
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ ok: true });
   });
 
+  // Strictly allow-listed same-origin proxy for saving verified Naat/Nasheed MP3s offline
+  app.get('/api/audio-proxy', async (req: Request, res: Response) => {
+    const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+    if (!rawUrl) {
+      res.status(400).json({ error: 'Audio URL is required.' });
+      return;
+    }
+
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      res.status(400).json({ error: 'Invalid audio URL.' });
+      return;
+    }
+
+    if (parsed.protocol !== 'https:') {
+      res.status(400).json({ error: 'Only HTTPS audio URLs are allowed.' });
+      return;
+    }
+
+    const host = parsed.hostname.toLowerCase();
+    const allowed =
+      host === 'archive.org' ||
+      host.endsWith('.archive.org') ||
+      host === 'www.naatsharif.com' ||
+      host === 'naatsharif.com' ||
+      host === 'everyayah.com';
+
+    if (!allowed) {
+      res.status(403).json({ error: 'Audio host is not allowed.' });
+      return;
+    }
+
+    try {
+      const upstream = await fetch(parsed.toString(), {
+        redirect: 'follow',
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; NoorApp/1.0)' },
+      });
+      if (!upstream.ok || !upstream.body) {
+        res.status(upstream.status || 502).json({ error: 'Could not fetch audio file.' });
+        return;
+      }
+
+      const contentType = upstream.headers.get('content-type') || 'audio/mpeg';
+      const contentLength = upstream.headers.get('content-length');
+      if (contentLength && Number(contentLength) > 35_000_000) {
+        res.status(413).json({ error: 'Audio file is too large to cache offline.' });
+        return;
+      }
+
+      res.setHeader('Content-Type', contentType.startsWith('audio/') ? contentType : 'audio/mpeg');
+      if (contentLength) res.setHeader('Content-Length', contentLength);
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+
+      const arrayBuf = await upstream.arrayBuffer();
+      if (arrayBuf.byteLength > 35_000_000) {
+        res.status(413).json({ error: 'Audio file is too large to cache offline.' });
+        return;
+      }
+      res.send(Buffer.from(arrayBuf));
+    } catch {
+      if (!res.headersSent) {
+        res.status(502).json({ error: 'Failed to download audio file.' });
+      }
+    }
+  });
+
+  // Noor AI Companion — streaming Islamic Q&A (SSE)
   app.post('/api/ask', async (req: Request, res: Response) => {
     if (!ensureApiKey(res)) return;
 
-    const { messages, mode } = req.body as {
+    const { messages, mode, useWebSearch } = req.body as {
       messages?: ChatMessageInput[];
-      mode?: CompanionMode;
+      mode?: string;
+      useWebSearch?: boolean;
     };
 
     if (!Array.isArray(messages) || messages.length === 0) {
-      res.status(400).json({ error: 'Please include at least one question.' });
+      res.status(400).json({ error: 'Please enter a question first.' });
       return;
     }
 
     const sanitized = messages
       .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
-      .map((m) => ({ role: m.role, content: m.content.trim().slice(0, 4000) }))
+      .map((m) => ({ role: m.role, content: m.content.trim().slice(0, 2000) }))
       .filter((m) => m.content.length > 0)
-      .slice(-16);
+      .slice(-10);
 
-    if (sanitized.length === 0 || sanitized[sanitized.length - 1].role !== 'user') {
-      res.status(400).json({ error: 'The latest message must be a non-empty user question.' });
+    if (sanitized.length === 0) {
+      res.status(400).json({ error: 'Your question cannot be empty.' });
       return;
     }
 
-    const activeMode: CompanionMode = mode && MODE_INSTRUCTIONS[mode] ? mode : 'general';
-    const systemInstruction = MODE_INSTRUCTIONS[activeMode];
+    const modeGuidance: Record<string, string> = {
+      quran: 'Focus on Quranic meaning and verse reference.',
+      dua: 'Give the authentic Arabic dua with short transliteration and English meaning.',
+      fiqh: 'Give a direct, practical ruling answer (briefly note madhhab difference only if needed).',
+      history: 'Give a brief, accurate Seerah or Islamic history answer.',
+      general: 'Give a direct, respectful, accurate answer.',
+    };
 
-    const interactionInput = sanitized.map((msg) => ({
-      type: msg.role === 'user' ? ('user_input' as const) : ('model_output' as const),
-      content: [{ type: 'text' as const, text: msg.content }],
-    }));
+    const systemInstruction = [
+      'You are Noor, a fast, respectful AI Muslim companion.',
+      modeGuidance[mode || 'general'] || modeGuidance.general,
+      'Keep answers VERY SHORT and direct: 1-3 brief sentences (or at most 3 tiny bullet points). Do NOT give long explanations, intros, or filler unless the user explicitly asks for more detail.',
+      'Only include Arabic + transliteration + short meaning when quoting a verse or dua.',
+      'When live web search results are available, use them to give accurate, up-to-date answers from Google Search and public web/social pages in simple words.',
+    ].join(' ');
+
+    const transcript = sanitized
+      .map((m) => `${m.role === 'user' ? 'User' : 'Noor'}: ${m.content}`)
+      .join('\n\n');
 
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders?.();
 
     let closed = false;
-    req.on('close', () => {
-      closed = true;
+    res.on('close', () => {
+      if (!res.writableEnded) closed = true;
     });
 
-    const writeEvent = (payload: Record<string, unknown>) => {
-      if (!closed) {
-        res.write(`data: ${JSON.stringify(payload)}\n\n`);
+    const extractSources = (steps: unknown): Array<{ url: string; title?: string }> => {
+      const seen = new Set<string>();
+      const list: Array<{ url: string; title?: string }> = [];
+      if (!Array.isArray(steps)) return list;
+      for (const step of steps) {
+        if (step && typeof step === 'object' && (step as { type?: string }).type === 'model_output') {
+          const content = (step as { content?: unknown[] }).content;
+          if (!Array.isArray(content)) continue;
+          for (const block of content) {
+            if (block && typeof block === 'object' && (block as { type?: string }).type === 'text') {
+              const annotations = (block as { annotations?: unknown[] }).annotations;
+              if (!Array.isArray(annotations)) continue;
+              for (const ann of annotations) {
+                if (
+                  ann &&
+                  typeof ann === 'object' &&
+                  (ann as { type?: string }).type === 'url_citation' &&
+                  typeof (ann as { url?: string }).url === 'string'
+                ) {
+                  const url = (ann as { url: string }).url;
+                  if (seen.has(url)) continue;
+                  seen.add(url);
+                  const title = (ann as { title?: string }).title;
+                  list.push({ url, ...(title ? { title } : {}) });
+                  if (list.length >= 5) return list;
+                }
+              }
+            }
+          }
+        }
       }
+      return list;
     };
 
-    try {
+    const runStream = async (enableSearch: boolean) => {
       const stream = await getAiClient().interactions.create({
         model: MODEL_NAME,
-        input: interactionInput,
+        input: transcript,
         system_instruction: systemInstruction,
-        generation_config: { thinking_level: 'low' },
+        ...(enableSearch ? { tools: [{ type: 'google_search' as const }] } : {}),
         stream: true,
         store: false,
       });
 
+      let emitted = false;
+      let sources: Array<{ url: string; title?: string }> = [];
       for await (const event of stream) {
         if (closed) break;
         if (event.event_type === 'step.delta' && event.delta?.type === 'text' && event.delta.text) {
-          writeEvent({ type: 'delta', text: event.delta.text });
+          emitted = true;
+          res.write(`data: ${JSON.stringify({ type: 'delta', text: event.delta.text })}\n\n`);
+        }
+        if (event.event_type === 'interaction.completed' && event.interaction?.steps) {
+          sources = extractSources(event.interaction.steps);
+        }
+      }
+      return { emitted, sources };
+    };
+
+    try {
+      const wantsSearch = useWebSearch !== false;
+      let result: { emitted: boolean; sources: Array<{ url: string; title?: string }> };
+      try {
+        result = await runStream(wantsSearch);
+      } catch (searchErr) {
+        const msg = searchErr instanceof Error ? searchErr.message : '';
+        const status = (searchErr as { status?: number })?.status;
+        if (wantsSearch && (status === 429 || status === 400 || msg.includes('too_many_requests') || msg.includes('RESOURCE_EXHAUSTED'))) {
+          result = await runStream(false);
+        } else {
+          throw searchErr;
         }
       }
 
-      writeEvent({ type: 'done' });
-    } catch (error) {
-      const details = getApiErrorDetails(error);
-      writeEvent({ type: 'error', message: details.message });
-    } finally {
       if (!closed) {
+        if (!result.emitted) {
+          res.write(
+            `data: ${JSON.stringify({
+              type: 'delta',
+              text: 'I could not generate a response right now. Please try again.',
+            })}\n\n`
+          );
+        }
+        if (result.sources.length > 0) {
+          res.write(`data: ${JSON.stringify({ type: 'sources', sources: result.sources })}\n\n`);
+        }
+        res.write(`data: ${JSON.stringify({ type: 'done' })}\n\n`);
+        res.end();
+      }
+    } catch (error) {
+      if (!closed) {
+        const details = getApiErrorDetails(error);
+        res.write(`data: ${JSON.stringify({ type: 'error', message: details.message })}\n\n`);
         res.end();
       }
     }
   });
 
-  app.post('/api/dua', async (req: Request, res: Response) => {
+  // Noor — Verse of the Day reflection
+  app.post('/api/reflect', async (req: Request, res: Response) => {
     if (!ensureApiKey(res)) return;
 
-    const { situation } = req.body as { situation?: string };
-    const cleanSituation = typeof situation === 'string' ? situation.trim().slice(0, 600) : '';
+    const { reference, arabic, translation } = req.body as {
+      reference?: string;
+      arabic?: string;
+      translation?: string;
+    };
 
-    if (!cleanSituation) {
-      res.status(400).json({ error: 'Please describe the situation or feeling you would like a dua for.' });
+    if (!translation || typeof translation !== 'string') {
+      res.status(400).json({ error: 'Verse translation is required.' });
+      return;
+    }
+
+    const refKey = crypto
+      .createHash('sha256')
+      .update(`${reference || ''}|${translation}`)
+      .digest('hex');
+    const cachedReflection = reflectCache.get(refKey);
+    if (cachedReflection) {
+      res.json({ reflection: cachedReflection });
       return;
     }
 
     try {
       const interaction = await getAiClient().interactions.create({
         model: MODEL_NAME,
-        input: `Provide a comforting, authentic Islamic supplication (dua) suited for someone experiencing: "${cleanSituation}". Prefer a well-known Quranic or Prophetic dua when one fits closely; otherwise offer a sincere general personal supplication and clearly label its source as "Sincere personal supplication".`,
+        input: `Write a gentle, serene 2-paragraph reflection on ${String(reference || 'this Quran verse').slice(0, 120)}:\n${String(arabic || '').slice(0, 500)}\n"${translation.slice(0, 600)}"\nOffer one small practical action to live by it today.`,
         system_instruction:
-          'You are Noor, a compassionate Islamic companion. Ensure Arabic script is vocalized cleanly with accurate transliteration and a gentle, faithful English translation. Never fabricate Hadith numbers; cite only well-established Surah:Ayah or collection names, or label as a general personal supplication.',
-        generation_config: { thinking_level: 'low' },
+          'You are Noor, a warm and grounded Islamic companion. Write calm, clear, non-preachy reflections in plain prose.',
         store: false,
+      });
+
+      const reflection = interaction.output_text?.trim() || '';
+      if (reflection) {
+        if (reflectCache.size >= MAX_TEXT_CACHE) {
+          const oldest = reflectCache.keys().next().value;
+          if (oldest) reflectCache.delete(oldest);
+        }
+        reflectCache.set(refKey, reflection);
+      }
+      res.json({ reflection });
+    } catch (error) {
+      const details = getApiErrorDetails(error);
+      res.status(details.status).json({ error: details.message });
+    }
+  });
+
+  // Noor — Personal Dua Finder
+  app.post('/api/dua', async (req: Request, res: Response) => {
+    if (!ensureApiKey(res)) return;
+
+    const { situation } = req.body as { situation?: string };
+    const cleanSituation = typeof situation === 'string' ? situation.trim().slice(0, 500) : '';
+    if (!cleanSituation) {
+      res.status(400).json({ error: 'Please describe what you would like to pray for.' });
+      return;
+    }
+
+    try {
+      const interaction = await getAiClient().interactions.create({
+        model: MODEL_NAME,
+        input: `Prepare a heartfelt, authentic Islamic dua for this situation: "${cleanSituation}".`,
+        system_instruction:
+          'You are Noor, a respectful Islamic companion. Prefer authentic Quranic or Prophetic duas when applicable, clearly noting if it is a general heartfelt supplication. Return valid JSON matching the schema.',
         response_format: {
           type: 'text',
           mime_type: 'application/json',
           schema: {
             type: 'object',
             properties: {
-              title: { type: 'string', description: 'Short calm title for this dua.' },
-              arabic: { type: 'string', description: 'The dua in vocalized Arabic script.' },
-              transliteration: { type: 'string', description: 'Readable English transliteration.' },
-              translation: { type: 'string', description: 'Faithful English translation.' },
-              source: {
-                type: 'string',
-                description: 'Quran Surah:Ayah, Hadith collection name, or "Sincere personal supplication".',
-              },
-              reflection: {
-                type: 'string',
-                description: 'Two to three comforting sentences on how to carry this dua into the moment.',
-              },
+              title: { type: 'string' },
+              arabic: { type: 'string' },
+              transliteration: { type: 'string' },
+              translation: { type: 'string' },
+              source: { type: 'string' },
+              reflection: { type: 'string' },
             },
             required: ['title', 'arabic', 'transliteration', 'translation', 'source', 'reflection'],
           },
         },
-      });
-
-      const raw = interaction.output_text?.trim();
-      if (!raw) {
-        res.status(502).json({ error: 'The AI returned an empty response. Please try again.' });
-        return;
-      }
-
-      const parsed = JSON.parse(raw);
-      res.json(parsed);
-    } catch (error) {
-      const details = getApiErrorDetails(error);
-      res.status(details.status).json({ error: details.message });
-    }
-  });
-
-  app.post('/api/reflect', async (req: Request, res: Response) => {
-    if (!ensureApiKey(res)) return;
-
-    const { reference, translation, arabic } = req.body as {
-      reference?: string;
-      translation?: string;
-      arabic?: string;
-    };
-
-    if (!reference || !translation) {
-      res.status(400).json({ error: 'Verse reference and translation are required.' });
-      return;
-    }
-
-    try {
-      const interaction = await getAiClient().interactions.create({
-        model: MODEL_NAME,
-        input: `Offer a concise, thoughtful reflection on this Quranic verse.\nReference: ${String(reference).slice(0, 120)}\nArabic: ${String(arabic ?? '').slice(0, 500)}\nTranslation: ${String(translation).slice(0, 800)}`,
-        system_instruction:
-          'You are Noor, a serene Quran reflection guide. Write 2 short paragraphs covering the verse’s spiritual meaning and one gentle practical way to live by it today. Keep tone contemplative and accessible.',
-        generation_config: { thinking_level: 'low' },
         store: false,
       });
 
-      res.json({ reflection: interaction.output_text?.trim() || '' });
+      const parsed = JSON.parse(interaction.output_text?.trim() || '{}') as Record<string, string>;
+      res.json({
+        title: parsed.title || 'Supplication for Ease',
+        arabic: parsed.arabic || '',
+        transliteration: parsed.transliteration || '',
+        translation: parsed.translation || '',
+        source: parsed.source || 'Quranic & Prophetic tradition',
+        reflection: parsed.reflection || '',
+      });
     } catch (error) {
       const details = getApiErrorDetails(error);
       res.status(details.status).json({ error: details.message });
     }
   });
 
+  // Noor — Multilingual recitation & Bayanat TTS
   app.post('/api/tts', async (req: Request, res: Response) => {
     if (!ensureApiKey(res)) return;
 
-    const { text, lang } = req.body as { text?: string; lang?: 'ar' | 'ur' };
-    const voiceLang = lang === 'ur' ? 'ur-PK' : 'ar-SA';
-    const voiceStyle =
-      lang === 'ur'
-        ? 'Warm, gentle, respectful poetic Urdu recitation, slow and clear, suitable for devotional children’s Islamic kalam'
-        : 'Calm, slow, respectful Classical Arabic pronunciation for teaching daily Islamic prayer (Salah) clearly word by word';
-
-    const cleanText =
-      typeof text === 'string'
-        ? text
-            .replace(/۝/g, '، ')
-            .replace(/\([^)]*\)/g, '')
-            .replace(/\s+/g, ' ')
-            .trim()
-            .slice(0, 1400)
-        : '';
-
+    const { text, lang, voice } = req.body as { text?: string; lang?: string; voice?: string };
+    const cleanText = typeof text === 'string' ? text.trim().slice(0, 1500) : '';
     if (!cleanText) {
-      res.status(400).json({ error: 'Text is required for audio.' });
+      res.status(400).json({ error: 'Text is required for audio recitation.' });
       return;
     }
 
+    const langMap: Record<string, string> = {
+      ar: 'ar-SA',
+      ur: 'ur-PK',
+      ps: 'ps-AF',
+      en: 'en-US',
+      tr: 'tr-TR',
+      ms: 'ms-MY',
+      id: 'id-ID',
+      bn: 'bn-BD',
+      hi: 'hi-IN',
+      fr: 'fr-FR',
+      de: 'de-DE',
+    };
+    const safeLang = (lang && langMap[lang]) || 'ar-SA';
+    const safeVoice = voice && ALLOWED_VOICES.has(voice) ? voice : 'Charon';
     const cacheKey = crypto
       .createHash('sha256')
-      .update(`${TTS_MODEL_NAME}|${voiceLang}|Charon|${cleanText}`)
+      .update(`noor|${safeLang}|${safeVoice}|${cleanText}`)
       .digest('hex');
     const cached = ttsCache.get(cacheKey);
     if (cached) {
@@ -309,26 +469,24 @@ async function startServer() {
             annotations: [
               {
                 type: 'speech_metadata',
-                style: voiceStyle,
+                style:
+                  safeLang === 'ar-SA'
+                    ? 'Recite slowly, reverently, and very clearly in Classical Arabic for a Muslim listener.'
+                    : 'Deliver warmly, calmly, and respectfully like a gentle Islamic scholar giving a peaceful reminder (bayan).',
               },
             ],
           },
         ],
         response_format: { type: 'audio' },
         generation_config: {
-          speech_config: [
-            {
-              language: voiceLang,
-              voice: 'Charon',
-            },
-          ],
+          speech_config: [{ language: safeLang, voice: safeVoice }],
         },
         store: false,
       });
 
       const audioData = interaction.output_audio?.data;
       if (!audioData) {
-        res.status(502).json({ error: 'Audio could not be generated. Please try again.' });
+        res.status(502).json({ error: 'Audio recitation could not be generated.' });
         return;
       }
 
@@ -348,33 +506,705 @@ async function startServer() {
     }
   });
 
-  const isProduction =
-    process.env.NODE_ENV === 'production' ||
-    Boolean(process.env.K_SERVICE) ||
-    Boolean(process.env.K_REVISION);
+  // Noor — Ultra-fast streaming PCM voice answer (24kHz mono 16-bit LE)
+  app.post('/api/tts/stream', async (req: Request, res: Response) => {
+    if (!ensureApiKey(res)) return;
 
-  if (!isProduction) {
+    const { text, lang, voice } = req.body as { text?: string; lang?: string; voice?: string };
+    const cleanText = typeof text === 'string' ? text.trim().slice(0, 1200) : '';
+    if (!cleanText) {
+      res.status(400).json({ error: 'Text is required for voice reply.' });
+      return;
+    }
+
+    const langMap: Record<string, string> = {
+      ar: 'ar-SA',
+      ur: 'ur-PK',
+      ps: 'ps-AF',
+      en: 'en-US',
+      tr: 'tr-TR',
+      ms: 'ms-MY',
+      id: 'id-ID',
+      bn: 'bn-BD',
+      hi: 'hi-IN',
+      fr: 'fr-FR',
+      de: 'de-DE',
+    };
+    const safeLang = (lang && langMap[lang]) || 'en-US';
+    const safeVoice = voice && ALLOWED_VOICES.has(voice) ? voice : 'Charon';
+
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.setHeader('X-Sample-Rate', '24000');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+
+    let closed = false;
+    res.on('close', () => {
+      if (!res.writableEnded) closed = true;
+    });
+
+    try {
+      const stream = await getAudioAiClient().interactions.create({
+        model: TTS_MODEL_NAME,
+        input: [
+          {
+            type: 'text',
+            text: cleanText,
+            annotations: [
+              {
+                type: 'speech_metadata',
+                style: 'Speak warmly, calmly, and clearly like a friendly, respectful Muslim companion answering a question.',
+              },
+            ],
+          },
+        ],
+        response_format: { type: 'audio' },
+        generation_config: {
+          speech_config: [{ language: safeLang, voice: safeVoice }],
+        },
+        stream: true,
+        store: false,
+      });
+
+      for await (const event of stream) {
+        if (closed) break;
+        if (event.event_type === 'step.delta' && event.delta?.type === 'audio' && event.delta.data) {
+          res.write(Buffer.from(event.delta.data, 'base64'));
+        }
+      }
+      if (!closed) res.end();
+    } catch {
+      if (!closed) res.end();
+    }
+  });
+
+  // Noor — Bayanat (Islamic reminders) tailored for any country & language
+  app.post('/api/bayan', async (req: Request, res: Response) => {
+    if (!ensureApiKey(res)) return;
+
+    const { country, language, topic, scholarStyle } = req.body as {
+      country?: string;
+      language?: string;
+      topic?: string;
+      scholarStyle?: string;
+    };
+
+    const cleanCountry = typeof country === 'string' ? country.trim().slice(0, 80) : 'Pakistan';
+    const cleanLanguage = typeof language === 'string' ? language.trim().slice(0, 40) : 'Urdu';
+    const cleanTopic = typeof topic === 'string' ? topic.trim().slice(0, 180) : 'Respect, Barakah, and Character';
+    const cleanStyle =
+      typeof scholarStyle === 'string' && scholarStyle.trim()
+        ? scholarStyle.trim().slice(0, 120)
+        : 'warm, serene Friday khutbah reminder';
+
+    const bayanKey = crypto
+      .createHash('sha256')
+      .update(`${cleanCountry}|${cleanLanguage}|${cleanTopic}`.toLowerCase())
+      .digest('hex');
+    const cachedBayan = bayanCache.get(bayanKey);
+    if (cachedBayan) {
+      res.json(cachedBayan);
+      return;
+    }
+
+    try {
+      const interaction = await getAiClient().interactions.create({
+        model: MODEL_NAME,
+        input: `Write a heartfelt, authentic short Islamic bayan (reminder) in ${cleanLanguage} suited for listeners in ${cleanCountry} on the topic: "${cleanTopic}". Style: ${cleanStyle}. Also provide a concise English summary and one practical takeaway.`,
+        system_instruction:
+          'You are Noor, a serene and respectful Islamic companion. Write a moving, dignified 2-3 paragraph Islamic bayan in the requested language script (starting with Bismillah or Assalamu Alaikum). Do not fabricate specific hadith numbers or impersonate a living scholar; keep it authentic, gentle, and spiritually uplifting. Return valid JSON matching the schema.',
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              title: { type: 'string' },
+              scriptText: {
+                type: 'string',
+                description: 'Full 2-3 paragraph spoken bayan in the requested language script.',
+              },
+              englishSummary: {
+                type: 'string',
+                description: 'Short 2-3 sentence summary in simple English.',
+              },
+              takeaway: {
+                type: 'string',
+                description: 'One short practical action for today in English.',
+              },
+            },
+            required: ['title', 'scriptText', 'englishSummary', 'takeaway'],
+          },
+        },
+        store: false,
+      });
+
+      const parsed = JSON.parse(interaction.output_text?.trim() || '{}') as Record<string, string>;
+      const result = {
+        title: parsed.title || cleanTopic,
+        scriptText: parsed.scriptText || '',
+        englishSummary: parsed.englishSummary || '',
+        takeaway: parsed.takeaway || '',
+      };
+      if (result.scriptText) {
+        if (bayanCache.size >= MAX_TEXT_CACHE) {
+          const oldest = bayanCache.keys().next().value;
+          if (oldest) bayanCache.delete(oldest);
+        }
+        bayanCache.set(bayanKey, result);
+      }
+      res.json(result);
+    } catch (error) {
+      const details = getApiErrorDetails(error);
+      res.status(details.status).json({ error: details.message });
+    }
+  });
+
+  // Noor — Multilingual voice transcription for Ask Noor (English, Urdu, Pashto, Arabic)
+  app.post('/api/noor/transcribe', async (req: Request, res: Response) => {
+    if (!ensureApiKey(res)) return;
+
+    const { audioBase64, mimeType } = req.body as {
+      audioBase64?: string;
+      mimeType?: string;
+    };
+
+    if (!audioBase64 || typeof audioBase64 !== 'string') {
+      res.status(400).json({ error: 'Audio recording data is required.' });
+      return;
+    }
+
+    const rawMime =
+      typeof mimeType === 'string' && /^audio\/[a-z0-9.+-]+/i.test(mimeType)
+        ? mimeType.split(';')[0].trim().toLowerCase()
+        : 'audio/webm';
+    const mimeAliases: Record<string, string> = {
+      'audio/x-m4a': 'audio/mp4',
+      'audio/m4a': 'audio/mp4',
+      'audio/x-wav': 'audio/wav',
+      'audio/wave': 'audio/wav',
+      'audio/mp3': 'audio/mpeg',
+    };
+    const cleanMime = mimeAliases[rawMime] || rawMime;
+    const cleanBase64 = audioBase64.includes(',') ? audioBase64.split(',')[1].trim() : audioBase64.trim();
+
+    try {
+      const interaction = await getAudioAiClient().interactions.create({
+        model: TRANSCRIBE_MODEL_NAME,
+        input: [
+          {
+            type: 'audio',
+            data: cleanBase64,
+            mime_type: cleanMime,
+          },
+          {
+            type: 'text',
+            text: 'Transcribe the spoken question verbatim in whatever language was spoken (English, Urdu, Pashto, or Arabic). Return only the spoken words with natural punctuation, nothing else.',
+          },
+        ],
+        store: false,
+      });
+
+      const transcript = interaction.output_text?.trim() || '';
+      res.json({ transcript });
+    } catch (error) {
+      const details = getApiErrorDetails(error);
+      res.status(details.status).json({ error: details.message });
+    }
+  });
+
+  // Conversational English Coach with structured grammar & phrasing feedback
+  app.post('/api/english/chat', async (req: Request, res: Response) => {
+    if (!ensureApiKey(res)) return;
+
+    const { messages, scenarioTitle, scenarioPrompt, level, hintLanguage } = req.body as {
+      messages?: ChatMessageInput[];
+      scenarioTitle?: string;
+      scenarioPrompt?: string;
+      level?: 'Beginner' | 'Intermediate' | 'Advanced';
+      hintLanguage?: 'en' | 'ur' | 'ps';
+    };
+
+    if (!Array.isArray(messages) || messages.length === 0) {
+      res.status(400).json({ error: 'Please say or type a message first.' });
+      return;
+    }
+
+    const sanitized = messages
+      .filter(
+        (m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string'
+      )
+      .map((m) => ({ role: m.role, content: m.content.trim().slice(0, 1500) }))
+      .filter((m) => m.content.length > 0)
+      .slice(-14);
+
+    if (sanitized.length === 0 || sanitized[sanitized.length - 1].role !== 'user') {
+      res.status(400).json({ error: 'Your latest message cannot be empty.' });
+      return;
+    }
+
+    const activeLevel =
+      level === 'Beginner' || level === 'Advanced' ? level : 'Intermediate';
+    const contextLine = scenarioPrompt
+      ? `Roleplay scenario: ${String(scenarioTitle || 'Everyday English').slice(0, 120)}. ${String(scenarioPrompt).slice(0, 500)}`
+      : 'Free everyday English conversation practice.';
+
+    const hintRule =
+      hintLanguage === 'ur'
+        ? 'In `tip`, give the short English tip followed by a brief friendly Urdu explanation in Urdu script.'
+        : hintLanguage === 'ps'
+          ? 'In `tip`, give the short English tip followed by a brief friendly Pashto explanation in Pashto script.'
+          : 'Write `tip` in clear, simple English.';
+
+    const systemInstruction = [
+      'You are an encouraging, natural native-level English speaking coach on SpeakFluent.',
+      contextLine,
+      `Learner level: ${activeLevel}. Match your vocabulary and sentence length to this level.`,
+      'Respond naturally to the learner in 1–2 short spoken sentences in `reply`, ending with one simple follow-up question for fast speaking practice.',
+      'Carefully review ONLY the learner’s latest message for real grammar, word choice, or phrasing improvements.',
+      'If the learner’s latest message is already completely natural, set `corrected` to an empty string and praise briefly in `tip`.',
+      hintRule,
+      'Return valid JSON matching the schema.',
+    ].join(' ');
+
+    const transcript = sanitized
+      .map((m) => `${m.role === 'user' ? 'Learner' : 'Coach'}: ${m.content}`)
+      .join('\n');
+
+    try {
+      const interaction = await getAiClient().interactions.create({
+        model: MODEL_NAME,
+        input: `Conversation so far:\n${transcript}\n\nRespond as the Coach and give brief helpful feedback on the Learner's latest message.`,
+        system_instruction: systemInstruction,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              reply: {
+                type: 'string',
+                description: 'Natural 1-2 short spoken sentences continuing the conversation.',
+              },
+              corrected: {
+                type: 'string',
+                description:
+                  'A cleaner, natural version of the learner’s latest message. Empty string if already natural.',
+              },
+              tip: {
+                type: 'string',
+                description: 'One short, encouraging grammar or word-choice tip.',
+              },
+              betterPhrases: {
+                type: 'array',
+                items: { type: 'string' },
+                description: '1 to 2 natural alternative ways a fluent speaker might say this.',
+              },
+              scores: {
+                type: 'object',
+                properties: {
+                  grammar: { type: 'integer', description: '1 to 5 score' },
+                  vocabulary: { type: 'integer', description: '1 to 5 score' },
+                  clarity: { type: 'integer', description: '1 to 5 score' },
+                },
+                required: ['grammar', 'vocabulary', 'clarity'],
+              },
+            },
+            required: ['reply', 'corrected', 'tip', 'betterPhrases', 'scores'],
+          },
+        },
+        store: false,
+      });
+
+      const raw = interaction.output_text?.trim() || '{}';
+      const parsed = JSON.parse(raw) as {
+        reply?: string;
+        corrected?: string;
+        tip?: string;
+        betterPhrases?: string[];
+        scores?: { grammar?: number; vocabulary?: number; clarity?: number };
+      };
+
+      const clamp = (n: unknown) => {
+        const v = Number(n);
+        if (!Number.isFinite(v)) return 4;
+        return Math.min(5, Math.max(1, Math.round(v)));
+      };
+
+      res.json({
+        reply: String(parsed.reply || 'That sounds great — tell me a little more about that.'),
+        corrected: typeof parsed.corrected === 'string' ? parsed.corrected.trim() : '',
+        tip: String(parsed.tip || 'Nice clarity! Keep practicing full sentences.'),
+        betterPhrases: Array.isArray(parsed.betterPhrases)
+          ? parsed.betterPhrases.map(String).filter(Boolean).slice(0, 3)
+          : [],
+        scores: {
+          grammar: clamp(parsed.scores?.grammar),
+          vocabulary: clamp(parsed.scores?.vocabulary),
+          clarity: clamp(parsed.scores?.clarity),
+        },
+      });
+    } catch (error) {
+      const details = getApiErrorDetails(error);
+      res.status(details.status).json({ error: details.message });
+    }
+  });
+
+  // Speech-to-text transcription using gemini-3.5-transcribe on v1beta
+  app.post('/api/english/transcribe', async (req: Request, res: Response) => {
+    if (!ensureApiKey(res)) return;
+
+    const { audioBase64, mimeType } = req.body as {
+      audioBase64?: string;
+      mimeType?: string;
+    };
+
+    if (!audioBase64 || typeof audioBase64 !== 'string') {
+      res.status(400).json({ error: 'Audio recording data is required.' });
+      return;
+    }
+
+    const rawMime =
+      typeof mimeType === 'string' && /^audio\/[a-z0-9.+-]+/i.test(mimeType)
+        ? mimeType.split(';')[0].trim().toLowerCase()
+        : 'audio/webm';
+    const mimeAliases: Record<string, string> = {
+      'audio/x-m4a': 'audio/mp4',
+      'audio/m4a': 'audio/mp4',
+      'audio/x-wav': 'audio/wav',
+      'audio/wave': 'audio/wav',
+      'audio/mp3': 'audio/mpeg',
+    };
+    const cleanMime = mimeAliases[rawMime] || rawMime;
+
+    const cleanBase64 = audioBase64.includes(',') ? audioBase64.split(',')[1].trim() : audioBase64.trim();
+
+    try {
+      const interaction = await getAudioAiClient().interactions.create({
+        model: TRANSCRIBE_MODEL_NAME,
+        input: [
+          {
+            type: 'audio',
+            data: cleanBase64,
+            mime_type: cleanMime,
+          },
+          {
+            type: 'text',
+            text: 'Transcribe the English speech verbatim with natural punctuation. Return only the spoken words, nothing else.',
+          },
+        ],
+        store: false,
+      });
+
+      const transcript = interaction.output_text?.trim() || '';
+      res.json({ transcript });
+    } catch (error) {
+      const details = getApiErrorDetails(error);
+      res.status(details.status).json({ error: details.message });
+    }
+  });
+
+  // Natural English Text-to-Speech using gemini-3.8-flash-lite-tts on v1beta
+  app.post('/api/english/tts', async (req: Request, res: Response) => {
+    if (!ensureApiKey(res)) return;
+
+    const { text, voice, slow, accent } = req.body as {
+      text?: string;
+      voice?: string;
+      slow?: boolean;
+      accent?: string;
+    };
+
+    const cleanText =
+      typeof text === 'string' ? text.replace(/\s+/g, ' ').trim().slice(0, 1000) : '';
+
+    if (!cleanText) {
+      res.status(400).json({ error: 'Text is required to generate speech.' });
+      return;
+    }
+
+    const safeVoice = voice && ALLOWED_VOICES.has(voice) ? voice : 'Kore';
+    const safeAccent: 'en-US' | 'en-GB' = accent === 'en-GB' ? 'en-GB' : 'en-US';
+    const accentLabel = safeAccent === 'en-GB' ? 'British English (UK)' : 'American English (US)';
+    const paceStyle = slow
+      ? `Speak slowly, warmly, and very clearly in ${accentLabel}, enunciating every syllable for an English language learner.`
+      : `Speak naturally, warmly, and clearly in ${accentLabel} like a friendly native English coach.`;
+
+    const cacheKey = crypto
+      .createHash('sha256')
+      .update(`${TTS_MODEL_NAME}|${safeAccent}|${safeVoice}|${slow ? 'slow' : 'normal'}|${cleanText}`)
+      .digest('hex');
+
+    const cached = ttsCache.get(cacheKey);
+    if (cached) {
+      res.setHeader('Content-Type', 'audio/wav');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.send(cached);
+      return;
+    }
+
+    try {
+      const interaction = await getAudioAiClient().interactions.create({
+        model: TTS_MODEL_NAME,
+        input: [
+          {
+            type: 'text',
+            text: cleanText,
+            annotations: [
+              {
+                type: 'speech_metadata',
+                style: paceStyle,
+              },
+            ],
+          },
+        ],
+        response_format: { type: 'audio' },
+        generation_config: {
+          speech_config: [
+            {
+              language: safeAccent,
+              voice: safeVoice,
+            },
+          ],
+        },
+        store: false,
+      });
+
+      const audioData = interaction.output_audio?.data;
+      if (!audioData) {
+        res.status(502).json({ error: 'Voice audio could not be generated. Please try again.' });
+        return;
+      }
+
+      const wavBuffer = Buffer.from(audioData, 'base64');
+      if (ttsCache.size >= MAX_TTS_CACHE) {
+        const oldestKey = ttsCache.keys().next().value;
+        if (oldestKey) ttsCache.delete(oldestKey);
+      }
+      ttsCache.set(cacheKey, wavBuffer);
+
+      res.setHeader('Content-Type', 'audio/wav');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.send(wavBuffer);
+    } catch (error) {
+      const details = getApiErrorDetails(error);
+      res.status(details.status).json({ error: details.message });
+    }
+  });
+
+  // Pronunciation & shadowing feedback comparing target sentence with learner transcript
+  app.post('/api/english/pronounce', async (req: Request, res: Response) => {
+    if (!ensureApiKey(res)) return;
+
+    const { targetSentence, spokenTranscript, focusSound } = req.body as {
+      targetSentence?: string;
+      spokenTranscript?: string;
+      focusSound?: string;
+    };
+
+    const target = typeof targetSentence === 'string' ? targetSentence.trim().slice(0, 500) : '';
+    const spoken = typeof spokenTranscript === 'string' ? spokenTranscript.trim().slice(0, 500) : '';
+
+    if (!target || !spoken) {
+      res.status(400).json({ error: 'Target sentence and spoken transcript are required.' });
+      return;
+    }
+
+    try {
+      const interaction = await getAiClient().interactions.create({
+        model: MODEL_NAME,
+        input: `Target sentence: "${target}"\nLearner actually said: "${spoken}"\nFocus sound: "${String(focusSound || 'General clarity').slice(0, 80)}"\n\nCompare the two fairly, ignoring trivial punctuation/capitalization differences.`,
+        system_instruction:
+          'You are an encouraging English pronunciation coach. Give honest, practical word-by-word comparison and syllable-stress or mouth-position guidance. Return valid JSON matching the schema.',
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              accuracyPercent: {
+                type: 'integer',
+                description: 'Estimated accuracy from 0 to 100 based on matched words.',
+              },
+              summary: {
+                type: 'string',
+                description: 'One concise encouraging sentence summarizing how it sounded.',
+              },
+              wordsToPractice: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    word: { type: 'string' },
+                    hint: {
+                      type: 'string',
+                      description: 'Short pronunciation or syllable-stress tip.',
+                    },
+                  },
+                  required: ['word', 'hint'],
+                },
+              },
+              rhythmTip: {
+                type: 'string',
+                description: 'One practical tip on linking, stress, or tongue placement.',
+              },
+            },
+            required: ['accuracyPercent', 'summary', 'wordsToPractice', 'rhythmTip'],
+          },
+        },
+        store: false,
+      });
+
+      const raw = interaction.output_text?.trim() || '{}';
+      const parsed = JSON.parse(raw) as {
+        accuracyPercent?: number;
+        summary?: string;
+        wordsToPractice?: Array<{ word?: string; hint?: string }>;
+        rhythmTip?: string;
+      };
+
+      const accuracy = Math.min(100, Math.max(0, Math.round(Number(parsed.accuracyPercent) || 0)));
+
+      res.json({
+        accuracyPercent: accuracy,
+        summary: String(parsed.summary || 'Good effort — try shadowing the slow audio once more.'),
+        wordsToPractice: Array.isArray(parsed.wordsToPractice)
+          ? parsed.wordsToPractice
+              .filter((item) => item && item.word)
+              .slice(0, 5)
+              .map((item) => ({
+                word: String(item.word),
+                hint: String(item.hint || 'Break it into clear syllables and stress the main vowel.'),
+              }))
+          : [],
+        rhythmTip: String(
+          parsed.rhythmTip || 'Pause briefly at commas and stress the key content words.'
+        ),
+      });
+    } catch (error) {
+      const details = getApiErrorDetails(error);
+      res.status(details.status).json({ error: details.message });
+    }
+  });
+
+  // Instant sentence translation for learners (Urdu, Pashto, Hindi, Arabic, Spanish, French, English)
+  app.post('/api/english/translate', async (req: Request, res: Response) => {
+    if (!ensureApiKey(res)) return;
+
+    const { text, targetLanguage, sourceLanguage } = req.body as {
+      text?: string;
+      targetLanguage?: string;
+      sourceLanguage?: string;
+    };
+
+    const cleanText = typeof text === 'string' ? text.trim().slice(0, 1200) : '';
+    if (!cleanText) {
+      res.status(400).json({ error: 'Please enter a sentence to translate.' });
+      return;
+    }
+
+    const allowedLanguages = new Set([
+      'English',
+      'Urdu',
+      'Pashto',
+      'Hindi',
+      'Arabic',
+      'Spanish',
+      'French',
+    ]);
+    const target = targetLanguage && allowedLanguages.has(targetLanguage) ? targetLanguage : 'Urdu';
+    const source =
+      sourceLanguage && allowedLanguages.has(sourceLanguage) ? sourceLanguage : 'auto-detect';
+
+    try {
+      const interaction = await getAiClient().interactions.create({
+        model: MODEL_NAME,
+        input: `Translate this text from ${source} into natural, everyday ${target}:\n\n"${cleanText}"`,
+        system_instruction:
+          'You are an accurate, friendly language translator for English learners. Provide a natural translation in the target script, plus a short Roman/phonetic pronunciation hint when translating into Urdu, Pashto, Hindi, or Arabic (or empty string otherwise), and one short spoken example or usage tip in English.',
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              translated: { type: 'string', description: 'Natural translated sentence.' },
+              pronunciation: {
+                type: 'string',
+                description: 'Simple phonetic/Roman reading guide or empty string.',
+              },
+              note: {
+                type: 'string',
+                description: 'Brief helpful usage note in simple English.',
+              },
+            },
+            required: ['translated', 'pronunciation', 'note'],
+          },
+        },
+        store: false,
+      });
+
+      const raw = interaction.output_text?.trim() || '{}';
+      const parsed = JSON.parse(raw) as {
+        translated?: string;
+        pronunciation?: string;
+        note?: string;
+      };
+
+      res.json({
+        translated: String(parsed.translated || '').trim() || cleanText,
+        pronunciation: typeof parsed.pronunciation === 'string' ? parsed.pronunciation.trim() : '',
+        note: typeof parsed.note === 'string' ? parsed.note.trim() : '',
+      });
+    } catch (error) {
+      const details = getApiErrorDetails(error);
+      res.status(details.status).json({ error: details.message });
+    }
+  });
+
+  const distPath = path.resolve(__dirname, 'dist');
+  const indexHtmlPath = path.join(distPath, 'index.html');
+  const isExplicitDev = process.env.NODE_ENV === 'development';
+  const isProd =
+    !isExplicitDev &&
+    (process.env.NODE_ENV === 'production' ||
+      ((Boolean(process.env.K_SERVICE) || Boolean(process.env.K_REVISION)) &&
+        fs.existsSync(indexHtmlPath)));
+
+  if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
     });
     app.use(vite.middlewares);
-  } else {
-    const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req: Request, res: Response) => {
-      const indexHtml = path.join(distDir, 'index.html');
-      if (fs.existsSync(indexHtml)) {
-        res.sendFile(indexHtml);
-      } else {
-        res.status(404).send('Build output not found.');
+  } else if (fs.existsSync(indexHtmlPath)) {
+    app.use(express.static(distPath));
+    app.use((req: Request, res: Response) => {
+      if (req.path.startsWith('/api/')) {
+        res.status(404).json({ error: 'API route not found.' });
+        return;
       }
+      if (!fs.existsSync(indexHtmlPath)) {
+        res.status(503).send('Application is rebuilding. Please refresh in a moment.');
+        return;
+      }
+      res.sendFile(indexHtmlPath, (err) => {
+        if (err && !res.headersSent) {
+          res.status(503).send('Application is temporarily unavailable. Please refresh.');
+        }
+      });
+    });
+  } else {
+    app.use((_req: Request, res: Response) => {
+      res.status(503).send('Application build not found.');
     });
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Noor server listening on 0.0.0.0:${PORT} (production=${isProduction})`);
+    console.log(`Noor server running on http://localhost:${PORT}`);
   });
 }
 

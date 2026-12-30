@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
+  Check,
   ChevronDown,
   ChevronUp,
+  Download,
   Globe,
   Loader2,
   Pause,
@@ -11,13 +13,20 @@ import {
   Search,
   SkipBack,
   SkipForward,
+  Video,
   Volume2,
   X,
 } from 'lucide-react';
 import { FAMOUS_NAAT_TRACKS, type NaatKind, type NaatTrack } from '../data/urduNaatData';
+import {
+  getOfflineAudioBlobUrl,
+  getSavedOfflineIds,
+  removeAudioOffline,
+  saveAudioOffline,
+} from '../lib/offlineAudio';
 
-type FilterTab = 'All' | NaatKind | 'Pashto';
-const KIND_TABS: FilterTab[] = ['All', 'Naat', 'Nasheed', 'Hamd', 'Pashto'];
+type FilterTab = 'All' | NaatKind | 'Pashto' | 'Offline';
+const KIND_TABS: FilterTab[] = ['All', 'Naat', 'Nasheed', 'Hamd', 'Pashto', 'Offline'];
 
 function formatClock(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) return '0:00';
@@ -32,23 +41,32 @@ export const UrduNaatView: React.FC = () => {
   const [query, setQuery] = useState('');
   const [activeTrackId, setActiveTrackId] = useState<string | null>(null);
   const [expandedTextId, setExpandedTextId] = useState<string | null>(
-    'main-banunga-hafiz-e-quran'
+    'main-bhi-madarse-jaunga-roohani'
   );
+  const [expandedEmbedId, setExpandedEmbedId] = useState<string | null>(
+    'main-bhi-madarse-jaunga-roohani'
+  );
+  const [selectedYoutubeVersion, setSelectedYoutubeVersion] = useState<Record<string, number>>({});
   const [isPlaying, setIsPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [repeat, setRepeat] = useState(false);
+  const [offlineIds, setOfflineIds] = useState<Set<string>>(() => new Set());
+  const [savingIds, setSavingIds] = useState<Set<string>>(() => new Set());
+  const [offlineNotice, setOfflineNotice] = useState<string | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const ttsBlobCacheRef = useRef<Map<string, string>>(new Map());
+  const blobUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
-    const cache = ttsBlobCacheRef.current;
+    void getSavedOfflineIds(FAMOUS_NAAT_TRACKS).then((ids) => setOfflineIds(ids));
     return () => {
-      cache.forEach((blobUrl) => URL.revokeObjectURL(blobUrl));
-      cache.clear();
+      if (blobUrlRef.current) {
+        URL.revokeObjectURL(blobUrlRef.current);
+        blobUrlRef.current = null;
+      }
     };
   }, []);
 
@@ -75,7 +93,9 @@ export const UrduNaatView: React.FC = () => {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return FAMOUS_NAAT_TRACKS.filter((track) => {
-      if (kind === 'Pashto') {
+      if (kind === 'Offline') {
+        if (!offlineIds.has(track.id)) return false;
+      } else if (kind === 'Pashto') {
         if (!track.language.toLowerCase().includes('pashto')) return false;
       } else if (kind !== 'All' && track.kind !== kind) {
         return false;
@@ -91,25 +111,22 @@ export const UrduNaatView: React.FC = () => {
         track.note.toLowerCase().includes(q)
       );
     });
-  }, [kind, country, query]);
+  }, [kind, country, query, offlineIds]);
 
   const playableTracks = useMemo(
-    () => filtered.filter((t) => Boolean(t.audioUrl || t.ttsText)),
+    () => filtered.filter((t) => Boolean(t.audioUrl)),
     [filtered]
   );
 
   const activeTrack: NaatTrack | null = useMemo(
-    () =>
-      FAMOUS_NAAT_TRACKS.find(
-        (t) => t.id === activeTrackId && Boolean(t.audioUrl || t.ttsText)
-      ) ?? null,
+    () => FAMOUS_NAAT_TRACKS.find((t) => t.id === activeTrackId && Boolean(t.audioUrl)) ?? null,
     [activeTrackId]
   );
 
   useEffect(() => {
     let cancelled = false;
     const audio = audioRef.current;
-    if (!audio || !activeTrack) return;
+    if (!audio || !activeTrack || !activeTrack.audioUrl) return;
 
     const loadAndPlay = async () => {
       setError(null);
@@ -119,47 +136,21 @@ export const UrduNaatView: React.FC = () => {
         return;
       }
 
+      const remoteUrl = activeTrack.audioUrl;
+      if (!remoteUrl) return;
       setLoading(true);
-      let resolvedUrl = activeTrack.audioUrl || '';
 
-      if (!resolvedUrl && activeTrack.ttsText) {
-        const cachedUrl = ttsBlobCacheRef.current.get(activeTrack.id);
-        if (cachedUrl) {
-          resolvedUrl = cachedUrl;
-        } else {
-          try {
-            const resp = await fetch('/api/tts', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                text: activeTrack.ttsText,
-                lang: activeTrack.ttsLang || 'ur',
-              }),
-            });
-            if (!resp.ok) {
-              throw new Error('Could not generate recitation audio right now.');
-            }
-            const blob = await resp.blob();
-            if (cancelled) return;
-            resolvedUrl = URL.createObjectURL(blob);
-            ttsBlobCacheRef.current.set(activeTrack.id, resolvedUrl);
-          } catch (err) {
-            if (cancelled) return;
-            setLoading(false);
-            setIsPlaying(false);
-            setError(
-              err instanceof Error
-                ? err.message
-                : 'Unable to generate recitation audio right now.'
-            );
-            return;
-          }
+      const loadedKey = audio.dataset.trackId;
+      if (loadedKey !== activeTrack.id) {
+        if (blobUrlRef.current) {
+          URL.revokeObjectURL(blobUrlRef.current);
+          blobUrlRef.current = null;
         }
-      }
-
-      if (!resolvedUrl || cancelled) return;
-
-      if (audio.getAttribute('src') !== resolvedUrl) {
+        const offlineBlobUrl = await getOfflineAudioBlobUrl(remoteUrl);
+        if (cancelled) return;
+        const resolvedUrl = offlineBlobUrl || remoteUrl;
+        if (offlineBlobUrl) blobUrlRef.current = offlineBlobUrl;
+        audio.dataset.trackId = activeTrack.id;
         audio.src = resolvedUrl;
         audio.load();
         setCurrentTime(0);
@@ -175,7 +166,11 @@ export const UrduNaatView: React.FC = () => {
         if (name === 'AbortError') return;
         setLoading(false);
         setIsPlaying(false);
-        setError('Unable to stream this track right now. Please try again.');
+        setError(
+          offlineIds.has(activeTrack.id)
+            ? 'Unable to play cached audio right now.'
+            : 'Unable to stream right now. Save it offline when connected to play without internet.'
+        );
       }
     };
 
@@ -184,11 +179,50 @@ export const UrduNaatView: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [activeTrack, isPlaying]);
+  }, [activeTrack, isPlaying, offlineIds]);
+
+  const handleToggleOffline = async (track: NaatTrack) => {
+    if (!track.audioUrl || savingIds.has(track.id)) return;
+    setOfflineNotice(null);
+
+    if (offlineIds.has(track.id)) {
+      await removeAudioOffline(track.audioUrl);
+      setOfflineIds((prev) => {
+        const next = new Set(prev);
+        next.delete(track.id);
+        return next;
+      });
+      setOfflineNotice(`Removed "${track.title}" from offline storage.`);
+      return;
+    }
+
+    setSavingIds((prev) => new Set(prev).add(track.id));
+    try {
+      await saveAudioOffline(track.audioUrl);
+      setOfflineIds((prev) => new Set(prev).add(track.id));
+      setOfflineNotice(`Saved "${track.title}" — you can now play it without internet.`);
+    } catch (err) {
+      setOfflineNotice(
+        err instanceof Error ? err.message : 'Could not save this audio offline right now.'
+      );
+    } finally {
+      setSavingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(track.id);
+        return next;
+      });
+    }
+  };
 
   const handleSelectTrack = (track: NaatTrack) => {
-    if (!track.audioUrl && !track.ttsText) {
-      setExpandedTextId((prev) => (prev === track.id ? null : track.id));
+    if (!track.audioUrl) {
+      if (track.youtubeEmbedUrl) {
+        audioRef.current?.pause();
+        setIsPlaying(false);
+        setExpandedEmbedId((prev) => (prev === track.id ? null : track.id));
+      } else {
+        setExpandedTextId((prev) => (prev === track.id ? null : track.id));
+      }
       return;
     }
     if (activeTrackId === track.id) {
@@ -203,7 +237,7 @@ export const UrduNaatView: React.FC = () => {
     const pool =
       playableTracks.length > 0
         ? playableTracks
-        : FAMOUS_NAAT_TRACKS.filter((t) => Boolean(t.audioUrl || t.ttsText));
+        : FAMOUS_NAAT_TRACKS.filter((t) => Boolean(t.audioUrl));
     if (pool.length === 0) return;
     const idx = pool.findIndex((t) => t.id === activeTrackId);
     const nextIdx = idx === -1 ? 0 : (idx + direction + pool.length) % pool.length;
@@ -260,8 +294,13 @@ export const UrduNaatView: React.FC = () => {
           Most famous Naat and Nasheed
         </h1>
         <p className="text-[15px] leading-relaxed text-[#56635F] dark:text-[#98A6A1]">
-          {audioCount} verified streams from across the Muslim world — including {pashtoCount} Pashto Naats, Ilahi, Sholawat, Gojol, and Madih with each country labeled, plus playable recitation for Main Banunga Hafiz-e-Quran.
+          {audioCount} verified original human recordings from across the Muslim world — including {pashtoCount} Pashto Naats, Ilahi, Sholawat, Gojol, and Madih. Tap <strong>Save Offline</strong> on any MP3 track to play it without internet, or tap <strong>Video</strong> to watch online.
         </p>
+        {offlineNotice && (
+          <p className="text-xs font-medium text-[#0F5149] dark:text-[#74B8AB]">
+            {offlineNotice}
+          </p>
+        )}
       </div>
 
       {/* Active Player */}
@@ -271,7 +310,6 @@ export const UrduNaatView: React.FC = () => {
             <div className="min-w-0">
               <p className="text-xs text-[#0F5149] dark:text-[#74B8AB] font-medium mb-1">
                 {activeTrack.flag} {activeTrack.country} · {activeTrack.kind} · {activeTrack.language}
-                {!activeTrack.audioUrl && activeTrack.ttsText ? ' · Spoken recitation' : ''}
               </p>
               <div className="flex flex-wrap items-baseline gap-3">
                 <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
@@ -375,7 +413,9 @@ export const UrduNaatView: React.FC = () => {
                   ? `All (${FAMOUS_NAAT_TRACKS.length})`
                   : tab === 'Pashto'
                     ? `Pashto (${pashtoCount})`
-                    : tab}
+                    : tab === 'Offline'
+                      ? `Offline (${offlineIds.size})`
+                      : tab}
               </button>
             ))}
           </div>
@@ -448,8 +488,9 @@ export const UrduNaatView: React.FC = () => {
         ) : (
           filtered.map((track, idx) => {
             const active = activeTrackId === track.id;
-            const hasPlayableAudio = Boolean(track.audioUrl || track.ttsText);
-            const isTtsOnly = !track.audioUrl && Boolean(track.ttsText);
+            const hasPlayableAudio = Boolean(track.audioUrl);
+            const hasYoutubeEmbed = Boolean(track.youtubeEmbedUrl);
+            const isEmbedOpen = expandedEmbedId === track.id;
             const isExpanded = expandedTextId === track.id;
             return (
               <div
@@ -482,7 +523,6 @@ export const UrduNaatView: React.FC = () => {
                       </div>
                       <p className="text-xs text-[#56635F] dark:text-[#98A6A1]">
                         {track.reciter} · {track.kind}
-                        {isTtsOnly ? ' · Spoken recitation' : ''}
                       </p>
                       <p className="text-xs sm:text-sm text-[#32403C] dark:text-[#CFD7D4]">
                         {track.note}
@@ -490,7 +530,7 @@ export const UrduNaatView: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2.5 shrink-0 pl-10 sm:pl-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0 pl-10 sm:pl-0">
                     <span className="font-mono-num text-xs text-[#56635F] dark:text-[#98A6A1] tabular-nums">
                       {track.durationLabel}
                     </span>
@@ -500,7 +540,7 @@ export const UrduNaatView: React.FC = () => {
                         onClick={() =>
                           setExpandedTextId((prev) => (prev === track.id ? null : track.id))
                         }
-                        className="min-h-[40px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer bg-[#F3EDE0] dark:bg-[#C9A45C]/15 text-[#7A5B22] dark:text-[#E2C27E] hover:bg-[#EAE0CC] dark:hover:bg-[#C9A45C]/25"
+                        className="min-h-[38px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer bg-[#F3EDE0] dark:bg-[#C9A45C]/15 text-[#7A5B22] dark:text-[#E2C27E] hover:bg-[#EAE0CC] dark:hover:bg-[#C9A45C]/25"
                       >
                         <BookOpen className="w-3.5 h-3.5" />
                         {isExpanded ? 'Hide' : 'Lines'}
@@ -511,11 +551,59 @@ export const UrduNaatView: React.FC = () => {
                         )}
                       </button>
                     )}
+                    {hasYoutubeEmbed && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          audioRef.current?.pause();
+                          setIsPlaying(false);
+                          setExpandedEmbedId((prev) => (prev === track.id ? null : track.id));
+                        }}
+                        className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                          isEmbedOpen
+                            ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412]'
+                            : 'bg-[#EFF2F0] dark:bg-[#1B2724] text-[#32403C] dark:text-[#CFD7D4] hover:bg-[#E1E7E4] dark:hover:bg-[#24332F]'
+                        }`}
+                      >
+                        <Video className="w-3.5 h-3.5" />
+                        {isEmbedOpen ? 'Hide Video' : 'Video'}
+                      </button>
+                    )}
+                    {hasPlayableAudio && (() => {
+                      const isSavedOffline = offlineIds.has(track.id);
+                      const isSavingOffline = savingIds.has(track.id);
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleOffline(track)}
+                          disabled={isSavingOffline}
+                          title={
+                            isSavedOffline
+                              ? 'Saved on device — tap to remove offline copy'
+                              : 'Save audio to play without internet'
+                          }
+                          className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 ${
+                            isSavedOffline
+                              ? 'bg-[#E7F0EE] dark:bg-[#5FA89A]/25 text-[#0F5149] dark:text-[#74B8AB]'
+                              : 'bg-[#F6F7F5] dark:bg-[#1B2724] text-[#56635F] dark:text-[#98A6A1] border border-black/10 dark:border-white/15 hover:text-[#0F5149] dark:hover:text-[#74B8AB]'
+                          }`}
+                        >
+                          {isSavingOffline ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : isSavedOffline ? (
+                            <Check className="w-3.5 h-3.5" />
+                          ) : (
+                            <Download className="w-3.5 h-3.5" />
+                          )}
+                          {isSavingOffline ? 'Saving…' : isSavedOffline ? 'Saved Offline' : 'Save Offline'}
+                        </button>
+                      );
+                    })()}
                     {hasPlayableAudio && (
                       <button
                         type="button"
                         onClick={() => handleSelectTrack(track)}
-                        className={`min-h-[40px] px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        className={`min-h-[38px] px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                           active && isPlaying
                             ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412]'
                             : 'bg-[#E7F0EE] dark:bg-[#5FA89A]/15 text-[#0F5149] dark:text-[#74B8AB] hover:bg-[#D7E6E2] dark:hover:bg-[#5FA89A]/25'
@@ -534,10 +622,55 @@ export const UrduNaatView: React.FC = () => {
                   </div>
                 </div>
 
+                {isEmbedOpen && track.youtubeEmbedUrl && (() => {
+                  const versionIdx = selectedYoutubeVersion[track.id] ?? 0;
+                  const activeEmbedSrc =
+                    track.youtubeVersions?.[versionIdx]?.embedUrl ?? track.youtubeEmbedUrl;
+                  return (
+                    <div className="mt-4 sm:ml-10 space-y-2.5 max-w-xl">
+                      {track.youtubeVersions && track.youtubeVersions.length > 1 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {track.youtubeVersions.map((ver, vIdx) => (
+                            <button
+                              key={ver.label}
+                              type="button"
+                              onClick={() =>
+                                setSelectedYoutubeVersion((prev) => ({
+                                  ...prev,
+                                  [track.id]: vIdx,
+                                }))
+                              }
+                              className={`min-h-[32px] px-3 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                                versionIdx === vIdx
+                                  ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412] border-transparent'
+                                  : 'bg-[#F6F7F5] dark:bg-[#1B2724] text-[#32403C] dark:text-[#CFD7D4] border-black/10 dark:border-white/15 hover:border-[#0F5149]/50'
+                              }`}
+                            >
+                              {ver.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      <div className="rounded-xl overflow-hidden border border-black/[0.08] dark:border-white/[0.1] bg-black aspect-video w-full">
+                        <iframe
+                          key={activeEmbedSrc}
+                          src={activeEmbedSrc}
+                          title={track.title}
+                          loading="lazy"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                          allowFullScreen
+                          referrerPolicy="strict-origin-when-cross-origin"
+                          className="w-full h-full border-0"
+                        />
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 {isExpanded && track.openingLines && (
-                  <div className="mt-4 ml-10 p-4 rounded-xl bg-[#F6F7F5] dark:bg-[#0D1412]/70 border border-black/[0.06] dark:border-white/[0.08] space-y-1.5">
+                  <div className="mt-4 sm:ml-10 p-4 rounded-xl bg-[#F6F7F5] dark:bg-[#0D1412]/70 border border-black/[0.06] dark:border-white/[0.08] space-y-1.5">
                     <p className="text-[11px] font-medium text-[#0F5149] dark:text-[#74B8AB] mb-2">
-                      Opening lines · Tap Listen for spoken Urdu recitation
+                      Original opening lines
                     </p>
                     {track.openingLines.map((line, i) => (
                       <p
