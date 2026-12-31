@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Noor icon">
+  <rect width="512" height="512" rx="112" fill="#0F5149" />
+  <circle cx="256" cy="256" r="190" fill="none" stroke="#E2C27E" stroke-opacity="0.22" stroke-width="6" />
+  <path
+    d="M292 142c-63 14-106 72-102 138 4 64 56 116 121 118 28 1 55-7 76-22-18 8-39 11-60 8-58-8-100-59-97-118 3-53 39-99 89-112-9-6-18-10-27-12z"
+    fill="#E2C27E"
+  />
+  <polygon
+    points="324,186 334,214 363,215 340,233 348,261 324,244 300,261 308,233 285,215 314,214"
+    fill="#F6F7F5"
+  />
+</svg>

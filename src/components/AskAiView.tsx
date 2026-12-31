@@ -973,7 +973,28 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
                           )}
                         </>
                       ) : (
-                        <p className="text-sm text-[#56635F] dark:text-[#98A6A1]">Searching…</p>
+                        <div
+                          className="inline-flex items-center gap-2 py-0.5 text-sm text-[#56635F] dark:text-[#98A6A1]"
+                          role="status"
+                          aria-live="polite"
+                          aria-label="Searching for an answer"
+                        >
+                          <span>Searching</span>
+                          <span className="inline-flex items-end gap-1 h-4" aria-hidden="true">
+                            <span
+                              className="w-1.5 h-1.5 rounded-full bg-[#0F5149] dark:bg-[#74B8AB] animate-wave-dot"
+                              style={{ animationDelay: '0ms' }}
+                            />
+                            <span
+                              className="w-1.5 h-1.5 rounded-full bg-[#0F5149] dark:bg-[#74B8AB] animate-wave-dot"
+                              style={{ animationDelay: '160ms' }}
+                            />
+                            <span
+                              className="w-1.5 h-1.5 rounded-full bg-[#0F5149] dark:bg-[#74B8AB] animate-wave-dot"
+                              style={{ animationDelay: '320ms' }}
+                            />
+                          </span>
+                        </div>
                       )}
                     </div>
                   )}

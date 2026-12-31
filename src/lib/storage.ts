@@ -1,4 +1,10 @@
-import { BookmarkItem, PrayerName, PrayerPreferences, TasbihState } from '../types';
+import {
+  BookmarkItem,
+  PrayerName,
+  PrayerPreferences,
+  ReminderPreferences,
+  TasbihState,
+} from '../types';
 import { ALL_LOCATIONS } from '../data/locationsData';
 import { DEFAULT_AZAN_PREFERENCES, resolveAzanPreferences } from './azan';
 
@@ -11,6 +17,7 @@ const KEYS = {
   bookmarks: 'noor_bookmarks_v1',
   tasbih: 'noor_tasbih_v1',
   theme: 'noor_theme_v1',
+  reminders: 'noor_notifications_v1',
 };
 
 function safeRead<T>(key: string, fallback: T): T {
@@ -125,3 +132,29 @@ export function saveTheme(theme: 'light' | 'dark'): void {
     // ignore
   }
 }
+
+export const DEFAULT_REMINDER_PREFS: ReminderPreferences = {
+  prayerNotifications: false,
+  dailyDuaReminder: false,
+  dailyDuaTime: '07:30',
+  lastDuaNotifiedDate: '',
+};
+
+export function loadReminderPrefs(): ReminderPreferences {
+  const saved = safeRead<Partial<ReminderPreferences>>(KEYS.reminders, {});
+  return {
+    prayerNotifications: Boolean(saved.prayerNotifications),
+    dailyDuaReminder: Boolean(saved.dailyDuaReminder),
+    dailyDuaTime:
+      typeof saved.dailyDuaTime === 'string' && /^\d{2}:\d{2}$/.test(saved.dailyDuaTime)
+        ? saved.dailyDuaTime
+        : DEFAULT_REMINDER_PREFS.dailyDuaTime,
+    lastDuaNotifiedDate:
+      typeof saved.lastDuaNotifiedDate === 'string' ? saved.lastDuaNotifiedDate : '',
+  };
+}
+
+export function saveReminderPrefs(prefs: ReminderPreferences): void {
+  safeWrite(KEYS.reminders, prefs);
+}
+

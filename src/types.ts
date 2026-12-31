@@ -113,3 +113,11 @@ export interface TasbihState {
   lifetimeTotal: number;
   soundEnabled: boolean;
 }
+
+export interface ReminderPreferences {
+  prayerNotifications: boolean;
+  dailyDuaReminder: boolean;
+  dailyDuaTime: string; // HH:MM 24-hour local time
+  lastDuaNotifiedDate: string; // YYYY-MM-DD
+}
+

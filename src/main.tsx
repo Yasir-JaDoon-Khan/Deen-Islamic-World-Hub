@@ -49,3 +49,44 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </AppErrorBoundary>
 );
+
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register('/sw.js', { scope: '/' })
+      .then((registration) => {
+        const warmLoadedAssets = () => {
+          const worker =
+            registration.active || navigator.serviceWorker.controller;
+          if (!worker || typeof performance === 'undefined') return;
+          const urls = performance
+            .getEntriesByType('resource')
+            .map((entry) => entry.name)
+            .filter((name) => name.startsWith(window.location.origin) && !name.includes('/api/'));
+          if (urls.length > 0) {
+            worker.postMessage({ type: 'WARM_ASSETS', urls });
+          }
+        };
+
+        if (registration.active) {
+          warmLoadedAssets();
+        } else {
+          navigator.serviceWorker.ready.then(() => warmLoadedAssets()).catch(() => undefined);
+        }
+
+        registration.addEventListener('updatefound', () => {
+          const nextWorker = registration.installing;
+          if (!nextWorker) return;
+          nextWorker.addEventListener('statechange', () => {
+            if (nextWorker.state === 'installed' && navigator.serviceWorker.controller) {
+              nextWorker.postMessage({ type: 'SKIP_WAITING' });
+            }
+          });
+        });
+      })
+      .catch(() => {
+        // Ignore registration errors in restricted preview/sandbox environments
+      });
+  });
+}
+

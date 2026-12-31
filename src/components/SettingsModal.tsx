@@ -1,10 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  Bell,
+  BellOff,
   Bookmark,
   Compass,
   MapPin,
   Moon,
   RotateCcw,
+  Smartphone,
   Sun,
   X,
 } from 'lucide-react';
@@ -15,11 +18,18 @@ import {
   PrayerName,
   PrayerPreferences,
   PrayerTimesResult,
+  ReminderPreferences,
   ViewTab,
 } from '../types';
 import { CALCULATION_METHODS, formatTime } from '../lib/prayerTimes';
+import {
+  getNotificationPermission,
+  requestNotificationPermission,
+  sendNoorNotification,
+} from '../lib/notifications';
 import { AzanSettingsPanel } from './AzanSettingsPanel';
 import { LocationPicker } from './LocationPicker';
+import { PWAInstallButton } from './PWAInstallButton';
 
 const PRAYER_ORDER: PrayerName[] = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 
@@ -32,6 +42,8 @@ interface SettingsModalProps {
   onClose: () => void;
   preferences: PrayerPreferences;
   setPreferences: React.Dispatch<React.SetStateAction<PrayerPreferences>>;
+  reminderPrefs: ReminderPreferences;
+  setReminderPrefs: React.Dispatch<React.SetStateAction<ReminderPreferences>>;
   prayerTimes: PrayerTimesResult;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
@@ -45,6 +57,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   preferences,
   setPreferences,
+  reminderPrefs,
+  setReminderPrefs,
   prayerTimes,
   theme,
   onToggleTheme,
@@ -52,7 +66,69 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onNavigate,
   onTestAzan,
 }) => {
+  const [notifFeedback, setNotifFeedback] = useState<string | null>(null);
+  const [permissionState, setPermissionState] = useState(() => getNotificationPermission());
+
   if (!open) return null;
+
+  const ensurePermission = async (): Promise<boolean> => {
+    const state = await requestNotificationPermission();
+    setPermissionState(state);
+    if (state === 'granted') {
+      setNotifFeedback(null);
+      return true;
+    }
+    if (state === 'denied') {
+      setNotifFeedback('Notifications are blocked in your browser settings.');
+    } else if (state === 'unsupported') {
+      setNotifFeedback('This browser does not support notifications.');
+    } else {
+      setNotifFeedback('Please allow notifications when prompted to receive reminders.');
+    }
+    return false;
+  };
+
+  const handleTogglePrayerNotif = async () => {
+    if (reminderPrefs.prayerNotifications) {
+      setReminderPrefs((prev) => ({ ...prev, prayerNotifications: false }));
+      setNotifFeedback(null);
+      return;
+    }
+    const granted = await ensurePermission();
+    if (granted) {
+      setReminderPrefs((prev) => ({ ...prev, prayerNotifications: true }));
+      setNotifFeedback('Prayer reminders enabled.');
+    }
+  };
+
+  const handleToggleDuaNotif = async () => {
+    if (reminderPrefs.dailyDuaReminder) {
+      setReminderPrefs((prev) => ({ ...prev, dailyDuaReminder: false }));
+      setNotifFeedback(null);
+      return;
+    }
+    const granted = await ensurePermission();
+    if (granted) {
+      setReminderPrefs((prev) => ({ ...prev, dailyDuaReminder: true }));
+      setNotifFeedback(`Daily Dua reminder set for ${reminderPrefs.dailyDuaTime}.`);
+    }
+  };
+
+  const handleSendTestNotification = async () => {
+    const granted = await ensurePermission();
+    if (!granted) return;
+    const sent = await sendNoorNotification({
+      title: 'Noor — Daily Dua Reminder',
+      body: 'Bismillah: "O Allah, I ask You for beneficial knowledge, good provision, and accepted deeds."',
+      tag: 'noor-test-reminder',
+      url: '/?tab=duas',
+    });
+    setNotifFeedback(
+      sent
+        ? 'Test notification sent.'
+        : 'Could not display notification in this window.'
+    );
+  };
 
   const handleSelectCity = (city: PrayerPreferences['location']) => {
     setPreferences((prev) => ({
@@ -342,6 +418,127 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </section>
 
+          {/* Offline App & Reminder Notifications */}
+          <section className="rounded-2xl bg-white dark:bg-[#141E1B] border border-black/[0.08] dark:border-white/[0.1] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-[#0F5149] dark:text-[#74B8AB]">
+                <Smartphone className="w-4 h-4" />
+                <h3 className="text-sm font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+                  Install App &amp; Reminders
+                </h3>
+              </div>
+              <PWAInstallButton />
+            </div>
+
+            <div className="space-y-3 pt-1 border-t border-black/[0.06] dark:border-white/[0.08]">
+              {/* Prayer Notifications Toggle */}
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+                    Prayer Time Notifications
+                  </p>
+                  <p className="text-[11px] text-[#56635F] dark:text-[#98A6A1]">
+                    Receive a native alert when each enabled prayer arrives.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={reminderPrefs.prayerNotifications}
+                  onClick={handleTogglePrayerNotif}
+                  className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer shrink-0 ${
+                    reminderPrefs.prayerNotifications
+                      ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412] border-transparent'
+                      : 'bg-[#F6F7F5] dark:bg-[#0D1412] text-[#32403C] dark:text-[#CFD7D4] border-black/10 dark:border-white/15'
+                  }`}
+                >
+                  {reminderPrefs.prayerNotifications ? (
+                    <>
+                      <Bell className="w-3.5 h-3.5" />
+                      On
+                    </>
+                  ) : (
+                    <>
+                      <BellOff className="w-3.5 h-3.5" />
+                      Off
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {/* Daily Dua Reminder Toggle + Time */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-[180px] flex-1">
+                  <p className="text-xs font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+                    Daily Dua Reminder
+                  </p>
+                  <p className="text-[11px] text-[#56635F] dark:text-[#98A6A1]">
+                    Get one gentle daily supplication at your chosen time.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="time"
+                    value={reminderPrefs.dailyDuaTime}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (/^\d{2}:\d{2}$/.test(val)) {
+                        setReminderPrefs((prev) => ({ ...prev, dailyDuaTime: val }));
+                      }
+                    }}
+                    aria-label="Daily Dua reminder time"
+                    className="min-h-[34px] px-2.5 rounded-lg bg-[#F6F7F5] dark:bg-[#0D1412] border border-black/10 dark:border-white/15 font-mono-num text-xs text-[#17211E] dark:text-[#ECF0EE]"
+                  />
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={reminderPrefs.dailyDuaReminder}
+                    onClick={handleToggleDuaNotif}
+                    className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer shrink-0 ${
+                      reminderPrefs.dailyDuaReminder
+                        ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412] border-transparent'
+                        : 'bg-[#F6F7F5] dark:bg-[#0D1412] text-[#32403C] dark:text-[#CFD7D4] border-black/10 dark:border-white/15'
+                    }`}
+                  >
+                    {reminderPrefs.dailyDuaReminder ? (
+                      <>
+                        <Bell className="w-3.5 h-3.5" />
+                        On
+                      </>
+                    ) : (
+                      <>
+                        <BellOff className="w-3.5 h-3.5" />
+                        Off
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Test & Permission Hint */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={handleSendTestNotification}
+                  className="min-h-[34px] px-3 rounded-lg border border-black/10 dark:border-white/15 bg-[#F6F7F5] dark:bg-[#0D1412] text-xs font-medium text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#E7F0EE] dark:hover:bg-[#5FA89A]/15 hover:text-[#0F5149] dark:hover:text-[#74B8AB] transition-colors cursor-pointer"
+                >
+                  Send test notification
+                </button>
+                {notifFeedback ? (
+                  <p className="text-[11px] text-[#0F5149] dark:text-[#74B8AB]">{notifFeedback}</p>
+                ) : permissionState === 'denied' ? (
+                  <p className="text-[11px] text-[#991B1B] dark:text-[#FCA5A5]">
+                    Browser notifications blocked. Enable in site settings.
+                  </p>
+                ) : permissionState === 'unsupported' ? (
+                  <p className="text-[11px] text-[#56635F] dark:text-[#98A6A1]">
+                    Notifications unsupported in this browser.
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          </section>
+
           {/* Azan Alert Settings */}
           <section className="rounded-2xl bg-white dark:bg-[#141E1B] border border-black/[0.08] dark:border-white/[0.1] p-5 space-y-3">
             <h3 className="text-sm font-semibold text-[#17211E] dark:text-[#ECF0EE]">
@@ -361,3 +558,4 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     </div>
   );
 };
+

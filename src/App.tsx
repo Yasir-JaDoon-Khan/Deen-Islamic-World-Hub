@@ -18,10 +18,11 @@ import {
   CompanionMode,
   PrayerName,
   PrayerPreferences,
+  ReminderPreferences,
   TasbihState,
   ViewTab,
 } from './types';
-import { DAILY_VERSES } from './data/islamicData';
+import { CURATED_DUAS, DAILY_VERSES } from './data/islamicData';
 import {
   applyPrayerAdjustments,
   calculatePrayerTimes,
@@ -33,15 +34,18 @@ import {
   loadBookmarks,
   loadPrayerLog,
   loadPreferences,
+  loadReminderPrefs,
   loadTasbih,
   loadTheme,
   saveBookmarks,
   savePrayerLog,
   savePreferences,
+  saveReminderPrefs,
   saveTasbih,
   saveTheme,
 } from './lib/storage';
 import { resolveAzanPreferences } from './lib/azan';
+import { sendNoorNotification } from './lib/notifications';
 import { TodayView } from './components/TodayView';
 import { PrayersView } from './components/PrayersView';
 import { QuranView } from './components/QuranView';
@@ -54,8 +58,34 @@ import { AskAiView } from './components/AskAiView';
 import { BayanatView } from './components/BayanatView';
 import { AzanAlertModal } from './components/AzanAlertModal';
 import { SettingsModal } from './components/SettingsModal';
+import { OfflineIndicator } from './components/OfflineIndicator';
 
 const PRAYER_ORDER: PrayerName[] = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+const VALID_TABS: ViewTab[] = [
+  'today',
+  'prayers',
+  'quran',
+  'naat',
+  'bayanat',
+  'ask',
+  'duas',
+  'tasbih',
+  'qibla',
+  'saved',
+];
+
+function getInitialTabFromUrl(): ViewTab {
+  if (typeof window === 'undefined') return 'today';
+  try {
+    const param = new URLSearchParams(window.location.search).get('tab');
+    if (param && VALID_TABS.includes(param as ViewTab)) {
+      return param as ViewTab;
+    }
+  } catch {
+    // ignore invalid URL
+  }
+  return 'today';
+}
 
 const DESKTOP_NAV: Array<{ id: ViewTab; label: string }> = [
   { id: 'today', label: 'Today' },
@@ -87,11 +117,14 @@ const EMPTY_DAY: Record<PrayerName, boolean> = {
 };
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<ViewTab>('today');
+  const [activeTab, setActiveTab] = useState<ViewTab>(() => getInitialTabFromUrl());
   const [theme, setTheme] = useState<'light' | 'dark'>(() => loadTheme());
   const [now, setNow] = useState<Date>(() => new Date());
 
   const [preferences, setPreferences] = useState<PrayerPreferences>(() => loadPreferences());
+  const [reminderPrefs, setReminderPrefs] = useState<ReminderPreferences>(() =>
+    loadReminderPrefs()
+  );
   const [prayerLog, setPrayerLog] = useState<Record<string, Record<PrayerName, boolean>>>(() =>
     loadPrayerLog()
   );
@@ -139,6 +172,10 @@ export default function App() {
     saveTasbih(tasbih);
   }, [tasbih]);
 
+  useEffect(() => {
+    saveReminderPrefs(reminderPrefs);
+  }, [reminderPrefs]);
+
   const basePrayerTimes = useMemo(() => {
     const calculated = calculatePrayerTimes(
       now,
@@ -179,43 +216,73 @@ export default function App() {
 
   const azanPrefs = useMemo(() => resolveAzanPreferences(preferences.azan), [preferences.azan]);
 
-  // Clock tick & Azan arrival detector (fires once per prayer per day within 0–59s after time)
+  // Clock tick, Azan arrival detector, and native Prayer & Daily Dua reminder notifications
   useEffect(() => {
     const intervalId = window.setInterval(() => {
       const current = new Date();
       setNow(current);
 
-      if (!azanPrefs.enabled) return;
-
       const dayKey = formatDateKey(current);
       const currentMs = current.getTime();
 
-      for (const name of PRAYER_ORDER) {
-        if (!azanPrefs.prayers[name]) continue;
-        const prayerDate = prayerTimes[name];
-        const diffMs = currentMs - prayerDate.getTime();
-        const triggerKey = `${dayKey}-${name}-${prayerDate.getHours()}:${prayerDate.getMinutes()}`;
+      // 1. Check Prayer Time arrival (Azan modal + optional browser notification)
+      if (azanPrefs.enabled || reminderPrefs.prayerNotifications) {
+        for (const name of PRAYER_ORDER) {
+          if (!azanPrefs.prayers[name]) continue;
+          const prayerDate = prayerTimes[name];
+          const diffMs = currentMs - prayerDate.getTime();
+          const triggerKey = `${dayKey}-${name}-${prayerDate.getHours()}:${prayerDate.getMinutes()}`;
 
-        if (diffMs >= 0 && diffMs < 60_000 && !triggeredKeysRef.current.has(triggerKey)) {
-          triggeredKeysRef.current.add(triggerKey);
-          setActiveAzanAlert({ prayerName: name, prayerTime: prayerDate });
-
-          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-            try {
-              new Notification(`Time for ${name} Prayer`, {
-                body: `${name} (${formatTime(prayerDate)}) has arrived. Tap to open Noor and listen to Azan.`,
-              });
-            } catch {
-              // Browser notification unavailable
+          if (diffMs >= 0 && diffMs < 60_000 && !triggeredKeysRef.current.has(triggerKey)) {
+            triggeredKeysRef.current.add(triggerKey);
+            if (azanPrefs.enabled) {
+              setActiveAzanAlert({ prayerName: name, prayerTime: prayerDate });
             }
+            if (reminderPrefs.prayerNotifications || azanPrefs.enabled) {
+              void sendNoorNotification({
+                title: `Time for ${name} Prayer`,
+                body: `${name} (${formatTime(prayerDate)}) has arrived. Tap to open Noor.`,
+                tag: `noor-prayer-${dayKey}-${name}`,
+                url: '/?tab=prayers',
+              });
+            }
+            break;
           }
-          break;
+        }
+      }
+
+      // 2. Check Daily Dua reminder (fires once per day at chosen HH:MM)
+      if (
+        reminderPrefs.dailyDuaReminder &&
+        reminderPrefs.lastDuaNotifiedDate !== dayKey &&
+        CURATED_DUAS.length > 0
+      ) {
+        const currentHHMM = `${String(current.getHours()).padStart(2, '0')}:${String(
+          current.getMinutes()
+        ).padStart(2, '0')}`;
+        const duaTriggerKey = `dua-${dayKey}-${reminderPrefs.dailyDuaTime}`;
+        if (
+          currentHHMM === reminderPrefs.dailyDuaTime &&
+          !triggeredKeysRef.current.has(duaTriggerKey)
+        ) {
+          triggeredKeysRef.current.add(duaTriggerKey);
+          const dayOfYear = Math.floor(
+            (current.getTime() - new Date(current.getFullYear(), 0, 0).getTime()) / 86_400_000
+          );
+          const dua = CURATED_DUAS[dayOfYear % CURATED_DUAS.length];
+          setReminderPrefs((prev) => ({ ...prev, lastDuaNotifiedDate: dayKey }));
+          void sendNoorNotification({
+            title: `Daily Dua · ${dua.title}`,
+            body: dua.translation,
+            tag: `noor-daily-dua-${dayKey}`,
+            url: '/?tab=duas',
+          });
         }
       }
     }, 1000);
 
     return () => window.clearInterval(intervalId);
-  }, [azanPrefs, prayerTimes]);
+  }, [azanPrefs, prayerTimes, reminderPrefs]);
 
   const todayKey = formatDateKey(now);
   const completedPrayers = prayerLog[todayKey] ?? EMPTY_DAY;
@@ -523,12 +590,17 @@ export default function App() {
         />
       )}
 
+      {/* Subtle Offline / Back-Online Status Badge */}
+      <OfflineIndicator />
+
       {/* Settings Modal */}
       <SettingsModal
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         preferences={preferences}
         setPreferences={setPreferences}
+        reminderPrefs={reminderPrefs}
+        setReminderPrefs={setReminderPrefs}
         prayerTimes={prayerTimes}
         theme={theme}
         onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
@@ -539,3 +611,4 @@ export default function App() {
     </div>
   );
 }
+
