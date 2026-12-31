@@ -21,9 +21,14 @@ let aiClient: GoogleGenAI | null = null;
 let searchAiClient: GoogleGenAI | null = null;
 let audioAiClient: GoogleGenAI | null = null;
 let googleSearchCooldownUntil = 0;
+const askAnswerCache = new Map<
+  string,
+  { text: string; sources: Array<{ url: string; title?: string }>; expiresAt: number }
+>();
 const ttsCache = new Map<string, Buffer>();
 const reflectCache = new Map<string, string>();
 const bayanCache = new Map<string, Record<string, string>>();
+const duaCache = new Map<string, { data: Record<string, string>; expiresAt: number }>();
 const resourceCache = new Map<
   string,
   { expiresAt: number; snippets: string[]; sources: Array<{ url: string; title?: string }> }
@@ -125,7 +130,7 @@ const CURATED_ISLAMIC_RESOURCES: CuratedTopic[] = [
     url: 'https://sunnah.com/bukhari:8',
   },
   {
-    match: /\b(six articles|6 articles|iman|pillars of faith)\b/i,
+    match: /\b(six articles|6 articles|pillars of faith|articles of faith)\b/i,
     title: 'Sunnah.com — Articles of Faith (Iman)',
     summary:
       'The six articles of faith are belief in Allah, His angels, His revealed books, His messengers, the Last Day, and divine decree (Qadar).',
@@ -139,11 +144,46 @@ const CURATED_ISLAMIC_RESOURCES: CuratedTopic[] = [
     url: 'https://quran.com',
   },
   {
-    match: /\b(salah|salat|namaz|prayer)\b/i,
+    match: /\b(salah|salat|namaz|right way of salah|how to pray)\b/i,
     title: 'Quran.com — Establishment of Prayer',
     summary:
-      'Muslims perform five obligatory daily prayers (Fajr, Dhuhr, Asr, Maghrib, and Isha) facing the Qibla in Makkah after performing wudu (ablution).',
+      'Perform wudu, face the Qibla, make intention, say Allahu Akbar, recite Surah Al-Fatihah and a surah, bow (ruku), rise, prostrate twice (sujud), sit for Tashahhud, and end with Salam to both sides. There are 5 daily prayers: Fajr (2), Dhuhr (4), Asr (4), Maghrib (3), and Isha (4).',
     url: 'https://quran.com/2/43',
+  },
+  {
+    match: /\b(wudu|ablution|wuzu)\b/i,
+    title: 'Quran.com — How to Perform Wudu',
+    summary:
+      'Make intention, say Bismillah, wash hands 3x, rinse mouth and nose 3x, wash face 3x, wash arms to elbows 3x, wipe head and ears once, and wash feet to ankles 3x.',
+    url: 'https://quran.com/5/6',
+  },
+  {
+    match: /\b(dua.*anxiety|anxiety|worry|worried|stress|grief|sad|depressed)\b/i,
+    title: 'Sunnah.com — Dua for Anxiety & Grief',
+    summary:
+      'Prophetic dua: "Allahumma inni a‘udhu bika minal-hammi wal-hazan..." (O Allah, I seek refuge in You from anxiety and sorrow, weakness and laziness, cowardice and miserliness, and being overwhelmed by debt and oppression).',
+    url: 'https://sunnah.com/bukhari:6369',
+  },
+  {
+    match: /\b(shahadah|shahada|declaration of faith|convert to islam|revert)\b/i,
+    title: 'Sunnah.com — The Shahadah',
+    summary:
+      'Ash-hadu an la ilaha illallah, wa ash-hadu anna Muhammadan rasulullah — "I bear witness that there is no deity worthy of worship except Allah, and Muhammad is the Messenger of Allah."',
+    url: 'https://sunnah.com/bukhari:8',
+  },
+  {
+    match: /\b(fatihah|fatiha|al-fatihah|opening surah)\b/i,
+    title: 'Quran.com — Surah Al-Fatihah (1:1–7)',
+    summary:
+      'Surah Al-Fatihah is the opening chapter of the Quran recited in every rak‘ah of Salah, praising Allah as Lord of all worlds and asking guidance to the straight path.',
+    url: 'https://quran.com/1',
+  },
+  {
+    match: /\b(ayat al-?kursi|ayatul kursi|throne verse|2:255)\b/i,
+    title: 'Quran.com — Ayat al-Kursi (2:255)',
+    summary:
+      'Ayat al-Kursi (Surah Al-Baqarah 2:255) affirms Allah’s absolute oneness, eternal life, knowledge, and sovereignty over the heavens and the earth.',
+    url: 'https://quran.com/2/255',
   },
   {
     match: /\b(zakat|charity|sadaqah)\b/i,
@@ -166,9 +206,35 @@ const CURATED_ISLAMIC_RESOURCES: CuratedTopic[] = [
       'Hajj is the annual pilgrimage to Makkah in Dhul-Hijjah, obligatory once in a lifetime for every adult Muslim who is physically and financially able.',
     url: 'https://quran.com/3/97',
   },
+  {
+    match: /\b(tasbih|dhikr|zikr|subhanallah|alhamdulillah|astaghfirullah)\b/i,
+    title: 'Sunnah.com — Daily Dhikr (Tasbih Fatimah)',
+    summary:
+      'After obligatory prayers, recite SubhanAllah 33 times, Alhamdulillah 33 times, and Allahu Akbar 33 times, completing 100 with La ilaha illallah wahdahu la sharika lah.',
+    url: 'https://sunnah.com/muslim:597a',
+  },
 ];
 
-async function fetchJsonWithTimeout(url: string, timeoutMs = 2600): Promise<unknown> {
+function matchCuratedIslamicResources(question: string): {
+  snippets: string[];
+  sources: Array<{ url: string; title?: string }>;
+} {
+  const snippets: string[] = [];
+  const sources: Array<{ url: string; title?: string }> = [];
+  const seenUrls = new Set<string>();
+  for (const topic of CURATED_ISLAMIC_RESOURCES) {
+    if (topic.match.test(question)) {
+      snippets.push(`${topic.title}: ${topic.summary}`);
+      if (!seenUrls.has(topic.url) && sources.length < 4) {
+        seenUrls.add(topic.url);
+        sources.push({ url: topic.url, title: topic.title });
+      }
+    }
+  }
+  return { snippets, sources };
+}
+
+async function fetchJsonWithTimeout(url: string, timeoutMs = 1100): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -198,6 +264,20 @@ async function fetchLiveResources(question: string): Promise<{
     return { snippets: cached.snippets, sources: cached.sources };
   }
 
+  const curated = matchCuratedIslamicResources(question);
+  // Instant zero-network return when curated verified sources already answer the topic
+  if (curated.snippets.length > 0) {
+    const result = {
+      snippets: curated.snippets.slice(0, 4),
+      sources: curated.sources,
+    };
+    resourceCache.set(cacheKey, {
+      expiresAt: Date.now() + 10 * 60_000,
+      ...result,
+    });
+    return result;
+  }
+
   const snippets: string[] = [];
   const sources: Array<{ url: string; title?: string }> = [];
   const seenUrls = new Set<string>();
@@ -207,27 +287,20 @@ async function fetchLiveResources(question: string): Promise<{
     sources.push({ url, title });
   };
 
-  for (const topic of CURATED_ISLAMIC_RESOURCES) {
-    if (topic.match.test(question)) {
-      snippets.push(`${topic.title}: ${topic.summary}`);
-      addSource(topic.url, topic.title);
-    }
-  }
-
   const keyword = extractSearchKeyword(question);
   const wikiQuery = ISLAMIC_TERM_RE.test(question)
     ? `${question.slice(0, 100)} Islam`
     : question.slice(0, 120);
   const wikiUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
     wikiQuery
-  )}&format=json&srlimit=4&utf8=1`;
+  )}&format=json&srlimit=3&utf8=1`;
   const quranUrl = `https://api.alquran.cloud/v1/search/${encodeURIComponent(
     keyword.split(' ')[0] || 'islam'
   )}/all/en.sahih`;
 
   const [wikiData, quranData] = await Promise.all([
-    fetchJsonWithTimeout(wikiUrl, 2600),
-    fetchJsonWithTimeout(quranUrl, 2600),
+    fetchJsonWithTimeout(wikiUrl, 1100),
+    fetchJsonWithTimeout(quranUrl, 1100),
   ]);
 
   const wikiResults = (
@@ -374,9 +447,12 @@ async function startServer() {
       return;
     }
 
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
     try {
       const upstream = await fetch(parsed.toString(), {
         redirect: 'follow',
+        signal: controller.signal,
         headers: { 'User-Agent': 'Mozilla/5.0 (compatible; NoorApp/1.0)' },
       });
       if (!upstream.ok || !upstream.body) {
@@ -401,10 +477,15 @@ async function startServer() {
         return;
       }
       res.send(Buffer.from(arrayBuf));
-    } catch {
+    } catch (err) {
       if (!res.headersSent) {
-        res.status(502).json({ error: 'Failed to download audio file.' });
+        const isAbort = err instanceof Error && err.name === 'AbortError';
+        res
+          .status(isAbort ? 504 : 502)
+          .json({ error: isAbort ? 'Audio host timed out.' : 'Failed to download audio file.' });
       }
+    } finally {
+      clearTimeout(timer);
     }
   });
 
@@ -449,19 +530,19 @@ async function startServer() {
         : '';
 
     const systemInstruction = [
-      'You are Deen Islam World Hub, a fast, respectful AI Muslim companion.',
+      'You are Deen Islam World Hub.',
       modeGuidance[mode || 'general'] || modeGuidance.general,
-      'Keep answers VERY SHORT and direct: 1-3 brief sentences (or at most 3 tiny bullet points). Do NOT give long explanations, intros, or filler unless the user explicitly asks for more detail.',
+      'Give the answer IMMEDIATELY from the provided verified reference sources in 1-2 short, direct sentences (or at most 3 tiny bullets). Zero intro, zero filler, no meta commentary.',
       'Only include Arabic + transliteration + short meaning when quoting a verse or dua.',
       cleanPreferredLang && cleanPreferredLang.toLowerCase() !== 'english'
         ? `Reply in ${cleanPreferredLang} (unless the user explicitly wrote in another language).`
         : '',
-      'When live web search results are available, use them to give accurate, up-to-date answers from Google Search and public web/social pages in simple words.',
     ]
       .filter(Boolean)
       .join(' ');
 
     const transcript = sanitized
+      .slice(-6)
       .map((m) => `${m.role === 'user' ? 'User' : 'Deen Islam World Hub'}: ${m.content}`)
       .join('\n\n');
 
@@ -513,14 +594,39 @@ async function startServer() {
     const lastUserQuestion =
       [...sanitized].reverse().find((m) => m.role === 'user')?.content || sanitized[0].content;
 
+    // Fast path: serve identical single-turn questions from short-TTL in-memory cache (<10ms)
+    const isSingleTurn = sanitized.length === 1;
+    const answerCacheKey = `${mode || 'general'}|${(cleanPreferredLang || 'en').toLowerCase()}|${lastUserQuestion.trim().toLowerCase()}`;
+    if (isSingleTurn) {
+      const cachedAnswer = askAnswerCache.get(answerCacheKey);
+      if (cachedAnswer && Date.now() < cachedAnswer.expiresAt) {
+        if (cachedAnswer.sources.length > 0) {
+          res.write(`data: ${JSON.stringify({ type: 'sources', sources: cachedAnswer.sources })}\n\n`);
+        }
+        res.write(`data: ${JSON.stringify({ type: 'delta', text: cachedAnswer.text })}\n\n`);
+        res.write(`data: ${JSON.stringify({ type: 'done' })}\n\n`);
+        res.end();
+        return;
+      }
+    }
+
+    let emittedSourcesKey = '';
+    const emitSourcesNow = (sources: Array<{ url: string; title?: string }>) => {
+      if (closed || sources.length === 0) return;
+      const key = sources.map((s) => s.url).join('|');
+      if (key === emittedSourcesKey) return;
+      emittedSourcesKey = key;
+      res.write(`data: ${JSON.stringify({ type: 'sources', sources })}\n\n`);
+    };
+
     const runStream = async (
       enableSearch: boolean,
       resourceContext?: string[]
-    ): Promise<{ emitted: boolean; sources: Array<{ url: string; title?: string }> }> => {
+    ): Promise<{ emitted: boolean; text: string; sources: Array<{ url: string; title?: string }> }> => {
       const client = enableSearch ? getSearchAiClient() : getAiClient();
       const groundedInput =
         resourceContext && resourceContext.length > 0
-          ? `Reference resources:\n${resourceContext.map((s) => `- ${s}`).join('\n')}\n\nConversation:\n${transcript}`
+          ? `Verified sources:\n${resourceContext.map((s) => `- ${s}`).join('\n')}\n\nQuestion:\n${transcript}`
           : transcript;
 
       const stream = await client.interactions.create(
@@ -533,35 +639,86 @@ async function startServer() {
           store: false,
         },
         {
-          maxRetries: enableSearch ? 0 : 1,
-          timeout: enableSearch ? 3500 : 15000,
+          maxRetries: 0,
+          timeout: enableSearch ? 1400 : 8000,
         }
       );
 
       let emitted = false;
+      let fullText = '';
       let sources: Array<{ url: string; title?: string }> = [];
       for await (const event of stream) {
         if (closed) break;
         if (event.event_type === 'step.delta' && event.delta?.type === 'text' && event.delta.text) {
           emitted = true;
+          fullText += event.delta.text;
           res.write(`data: ${JSON.stringify({ type: 'delta', text: event.delta.text })}\n\n`);
         }
         if (event.event_type === 'interaction.completed' && event.interaction?.steps) {
           sources = extractSources(event.interaction.steps);
         }
       }
-      return { emitted, sources };
+      return { emitted, text: fullText, sources };
     };
 
     try {
       const wantsSearch = useWebSearch !== false;
-      let result: { emitted: boolean; sources: Array<{ url: string; title?: string }> } = {
+      let result: { emitted: boolean; text: string; sources: Array<{ url: string; title?: string }> } = {
         emitted: false,
+        text: '',
         sources: [],
       };
 
-      // 1. Try fast Google Search grounding if enabled and not on cooldown
-      if (wantsSearch && Date.now() >= googleSearchCooldownUntil) {
+      // 1. Instant source-first path: curated verified sources resolve in 0ms
+      const curated = matchCuratedIslamicResources(lastUserQuestion);
+      const resourcePromise =
+        curated.snippets.length > 0
+          ? Promise.resolve(curated)
+          : fetchLiveResources(lastUserQuestion);
+
+      let resources =
+        curated.snippets.length > 0
+          ? curated
+          : await Promise.race([
+              resourcePromise,
+              new Promise<{ snippets: string[]; sources: Array<{ url: string; title?: string }> }>((resolve) =>
+                setTimeout(() => resolve({ snippets: [], sources: [] }), 900)
+              ),
+            ]);
+
+      // Emit verified sources IMMEDIATELY so the user sees them while the answer streams
+      if (resources.sources.length > 0) {
+        emitSourcesNow(resources.sources);
+      }
+
+      // 2. Stream directly from verified sources (skips slow Google Search roundtrips/429s)
+      if (!closed) {
+        try {
+          const groundedResult = await runStream(false, resources.snippets);
+          result = {
+            emitted: groundedResult.emitted,
+            text: groundedResult.text,
+            sources:
+              groundedResult.sources.length > 0 ? groundedResult.sources : resources.sources,
+          };
+        } catch {
+          const settled = resources.snippets.length > 0 ? resources : await resourcePromise;
+          if (settled.sources.length > 0) {
+            emitSourcesNow(settled.sources);
+          }
+          const curatedText = settled.snippets
+            .slice(0, 2)
+            .map((line) => line.replace(/^[^:]+:\s*/, ''))
+            .join(' ');
+          if (curatedText) {
+            res.write(`data: ${JSON.stringify({ type: 'delta', text: curatedText })}\n\n`);
+            result = { emitted: true, text: curatedText, sources: settled.sources };
+          }
+        }
+      }
+
+      // 3. Only try Google Search if the direct fast stream failed to emit anything
+      if (!result.emitted && !closed && wantsSearch && Date.now() >= googleSearchCooldownUntil) {
         try {
           result = await runStream(true);
         } catch (searchErr) {
@@ -577,34 +734,23 @@ async function startServer() {
             msg.toLowerCase().includes('timeout') ||
             msg.toLowerCase().includes('abort')
           ) {
-            // Put Google Search on a short cooldown so follow-up questions reply instantly
-            googleSearchCooldownUntil = Date.now() + 90_000;
+            googleSearchCooldownUntil = Date.now() + 300_000;
           } else {
-            googleSearchCooldownUntil = Date.now() + 30_000;
+            googleSearchCooldownUntil = Date.now() + 60_000;
           }
         }
       }
 
-      // 2. Reliable live resource grounding fallback (AlQuran Cloud + Wikipedia + curated Islamic sources)
-      if (!result.emitted && !closed) {
-        const resources = await fetchLiveResources(lastUserQuestion);
-        try {
-          const groundedResult = await runStream(false, resources.snippets);
-          result = {
-            emitted: groundedResult.emitted,
-            sources:
-              groundedResult.sources.length > 0 ? groundedResult.sources : resources.sources,
-          };
-        } catch {
-          // 3. Last-resort direct answer from live verified resources so the user ALWAYS gets an answer
-          const curatedText = resources.snippets
-            .slice(0, 2)
-            .map((line) => line.replace(/^[^:]+:\s*/, ''))
-            .join(' ');
-          if (curatedText) {
-            res.write(`data: ${JSON.stringify({ type: 'delta', text: curatedText })}\n\n`);
-            result = { emitted: true, sources: resources.sources };
-          }
+      // If no sources were sent yet, attach any late-resolved live sources before closing
+      if (!closed && result.sources.length === 0) {
+        const late = await Promise.race([
+          resourcePromise,
+          new Promise<{ snippets: string[]; sources: Array<{ url: string; title?: string }> }>((resolve) =>
+            setTimeout(() => resolve({ snippets: [], sources: [] }), 150)
+          ),
+        ]);
+        if (late.sources.length > 0) {
+          result.sources = late.sources;
         }
       }
 
@@ -616,10 +762,18 @@ async function startServer() {
               text: 'I could not reach live AI right now. Please try again in a moment.',
             })}\n\n`
           );
+        } else if (isSingleTurn && result.text.trim()) {
+          if (askAnswerCache.size > 150) {
+            const firstKey = askAnswerCache.keys().next().value;
+            if (firstKey) askAnswerCache.delete(firstKey);
+          }
+          askAnswerCache.set(answerCacheKey, {
+            text: result.text,
+            sources: result.sources,
+            expiresAt: Date.now() + 600_000,
+          });
         }
-        if (result.sources.length > 0) {
-          res.write(`data: ${JSON.stringify({ type: 'sources', sources: result.sources })}\n\n`);
-        }
+        emitSourcesNow(result.sources);
         res.write(`data: ${JSON.stringify({ type: 'done' })}\n\n`);
         res.end();
       }
@@ -699,40 +853,72 @@ async function startServer() {
       return;
     }
 
-    try {
-      const interaction = await getAiClient().interactions.create({
-        model: MODEL_NAME,
-        input: `Prepare a heartfelt, authentic Islamic dua for this situation: "${cleanSituation}". Provide title, translation, and reflection in ${cleanPreferredLang} (keep Arabic authentic and transliteration readable).`,
-        system_instruction:
-          'You are Deen Islam World Hub, a respectful Islamic companion. Prefer authentic Quranic or Prophetic duas when applicable, clearly noting if it is a general heartfelt supplication. Return valid JSON matching the schema.',
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: {
-            type: 'object',
-            properties: {
-              title: { type: 'string' },
-              arabic: { type: 'string' },
-              transliteration: { type: 'string' },
-              translation: { type: 'string' },
-              source: { type: 'string' },
-              reflection: { type: 'string' },
-            },
-            required: ['title', 'arabic', 'transliteration', 'translation', 'source', 'reflection'],
-          },
-        },
-        store: false,
-      });
+    const safeParseJsonObject = (raw?: string | null): Record<string, string> => {
+      if (!raw) return {};
+      const cleaned = raw
+        .trim()
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/, '');
+      try {
+        const val = JSON.parse(cleaned);
+        return val && typeof val === 'object' ? (val as Record<string, string>) : {};
+      } catch {
+        return {};
+      }
+    };
 
-      const parsed = JSON.parse(interaction.output_text?.trim() || '{}') as Record<string, string>;
-      res.json({
+    const duaCacheKey = `${cleanPreferredLang.toLowerCase()}::${cleanSituation.toLowerCase()}`;
+    const cachedDua = duaCache.get(duaCacheKey);
+    if (cachedDua && Date.now() < cachedDua.expiresAt) {
+      res.json(cachedDua.data);
+      return;
+    }
+
+    try {
+      const interaction = await getAiClient().interactions.create(
+        {
+          model: MODEL_NAME,
+          input: `Give one short, authentic Islamic dua for: "${cleanSituation}". Title, translation, and 1-sentence reflection in ${cleanPreferredLang}.`,
+          system_instruction:
+            'You are Deen Islam World Hub. Return concise valid JSON matching the schema. Prefer authentic Quranic or Prophetic duas.',
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                title: { type: 'string' },
+                arabic: { type: 'string' },
+                transliteration: { type: 'string' },
+                translation: { type: 'string' },
+                source: { type: 'string' },
+                reflection: { type: 'string' },
+              },
+              required: ['title', 'arabic', 'transliteration', 'translation', 'source', 'reflection'],
+            },
+          },
+          store: false,
+        },
+        { maxRetries: 0, timeout: 9000 }
+      );
+
+      const parsed = safeParseJsonObject(interaction.output_text);
+      const result = {
         title: parsed.title || 'Supplication for Ease',
         arabic: parsed.arabic || '',
         transliteration: parsed.transliteration || '',
         translation: parsed.translation || '',
         source: parsed.source || 'Quranic & Prophetic tradition',
         reflection: parsed.reflection || '',
-      });
+      };
+      if (result.arabic || result.translation) {
+        if (duaCache.size >= MAX_TEXT_CACHE) {
+          const oldest = duaCache.keys().next().value;
+          if (oldest) duaCache.delete(oldest);
+        }
+        duaCache.set(duaCacheKey, { data: result, expiresAt: Date.now() + 600_000 });
+      }
+      res.json(result);
     } catch (error) {
       const details = getApiErrorDetails(error);
       res.status(details.status).json({ error: details.message });
@@ -1014,7 +1200,17 @@ async function startServer() {
         store: false,
       });
 
-      const parsed = JSON.parse(interaction.output_text?.trim() || '{}') as Record<string, string>;
+      const rawBayan = (interaction.output_text || '')
+        .trim()
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/, '');
+      let parsed: Record<string, string> = {};
+      try {
+        const val = JSON.parse(rawBayan || '{}');
+        if (val && typeof val === 'object') parsed = val as Record<string, string>;
+      } catch {
+        parsed = {};
+      }
       const result = {
         title: parsed.title || cleanTopic,
         scriptText: parsed.scriptText || '',
@@ -1547,6 +1743,9 @@ async function startServer() {
         fs.existsSync(indexHtmlPath)));
 
   if (!isProd) {
+    app.use('/api', (_req: Request, res: Response) => {
+      res.status(404).json({ error: 'API route not found.' });
+    });
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },

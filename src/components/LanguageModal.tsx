@@ -47,7 +47,7 @@ export const LanguageModal: React.FC<LanguageModalProps> = ({ open, onClose }) =
                 {t.chooseLanguage}
               </h2>
               <p className="text-[11px] text-[#56635F] dark:text-[#98A6A1]">
-                {WORLD_LANGUAGES.length} languages · Navigation, Duas &amp; Ask AI
+                {WORLD_LANGUAGES.length} languages · 100 countries · Navigation, Duas &amp; Ask AI
               </p>
             </div>
           </div>

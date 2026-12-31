@@ -2,6 +2,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Pause, Play, Volume2 } from 'lucide-react';
 
 export type ReciterId =
+  | 'sd.islam'
+  | 'sd.hazza'
+  | 'sd.kurdi'
+  | 'sd.abkr'
+  | 'sd.ossi'
+  | 'sd.luhaidan'
+  | 'sd.salman'
+  | 'sd.rifai'
+  | 'sd.minshawi'
   | 'sd.sudais'
   | 'sd.dosari'
   | 'sd.maher'
@@ -12,6 +21,15 @@ export type ReciterId =
   | 'ar.abdulbasitmurattal';
 
 export const RECITERS: Array<{ id: ReciterId; label: string; shortLabel: string; note: string }> = [
+  { id: 'sd.islam', label: 'Islam Sobhi (Serene & Melodic)', shortLabel: 'Islam Sobhi', note: 'Egypt' },
+  { id: 'sd.hazza', label: 'Hazza Al-Balushi (Calm & Emotional)', shortLabel: 'Al-Balushi', note: 'Oman' },
+  { id: 'sd.kurdi', label: 'Raad Al-Kurdi (Emotional)', shortLabel: 'Raad Kurdi', note: 'Kurdistan' },
+  { id: 'sd.abkr', label: 'Idris Abkar (Deeply Moving)', shortLabel: 'Idris Abkar', note: 'Saudi Arabia' },
+  { id: 'sd.ossi', label: 'Abdurrahman Al-Ossi (Social Favorite)', shortLabel: 'Al-Ossi', note: 'Saudi Arabia' },
+  { id: 'sd.luhaidan', label: 'Muhammad Al-Luhaidan (Heartfelt)', shortLabel: 'Al-Luhaidan', note: 'Saudi Arabia' },
+  { id: 'sd.salman', label: 'Salman Al-Utaybi (Soft & Serene)', shortLabel: 'Al-Utaybi', note: 'Saudi Arabia' },
+  { id: 'sd.rifai', label: 'Hani Ar-Rifai (Deeply Moving)', shortLabel: 'Ar-Rifai', note: 'Saudi Arabia' },
+  { id: 'sd.minshawi', label: 'Al-Minshawi (Classic Mujawwad)', shortLabel: 'Minshawi', note: 'Egypt' },
   { id: 'sd.sudais', label: 'Sheikh As-Sudais (Imam-e-Kaaba)', shortLabel: 'Sudais', note: 'Masjid al-Haram' },
   { id: 'sd.dosari', label: 'Yasser Al-Dosari (Imam-e-Kaaba)', shortLabel: 'Al-Dosari', note: 'Masjid al-Haram' },
   { id: 'sd.maher', label: 'Sheikh Al-Muaiqly (Imam-e-Kaaba)', shortLabel: 'Al-Muaiqly', note: 'Masjid al-Haram' },
@@ -22,8 +40,17 @@ export const RECITERS: Array<{ id: ReciterId; label: string; shortLabel: string;
   { id: 'ar.abdulbasitmurattal', label: 'Abdul Basit', shortLabel: 'Abdul Basit', note: 'Egypt' },
 ];
 
-export function getSurahAudioUrl(surahNumber: number, reciter: ReciterId = 'sd.sudais'): string {
+export function getSurahAudioUrl(surahNumber: number, reciter: ReciterId = 'sd.islam'): string {
   const padded = String(surahNumber).padStart(3, '0');
+  if (reciter === 'sd.islam') return `https://server14.mp3quran.net/islam/Rewayat-Hafs-A-n-Assem/${padded}.mp3`;
+  if (reciter === 'sd.hazza') return `https://server11.mp3quran.net/hazza/${padded}.mp3`;
+  if (reciter === 'sd.kurdi') return `https://server6.mp3quran.net/kurdi/${padded}.mp3`;
+  if (reciter === 'sd.abkr') return `https://server6.mp3quran.net/abkr/${padded}.mp3`;
+  if (reciter === 'sd.ossi') return `https://server6.mp3quran.net/aloosi/${padded}.mp3`;
+  if (reciter === 'sd.luhaidan') return `https://server8.mp3quran.net/lhdan/${padded}.mp3`;
+  if (reciter === 'sd.salman') return `https://server11.mp3quran.net/salman/${padded}.mp3`;
+  if (reciter === 'sd.rifai') return `https://server8.mp3quran.net/hani/${padded}.mp3`;
+  if (reciter === 'sd.minshawi') return `https://server10.mp3quran.net/minsh/Almusshaf-Al-Mojawwad/${padded}.mp3`;
   if (reciter === 'sd.sudais') return `https://cdn.mp3quran.net/audio/abdulrahman-sudais/r1/${padded}.mp3`;
   if (reciter === 'sd.dosari') return `https://cdn.mp3quran.net/audio/yasser-dosari/r1/${padded}.mp3`;
   if (reciter === 'sd.maher') return `https://cdn.mp3quran.net/audio/maher-muaiqly/r1/${padded}.mp3`;
@@ -44,7 +71,38 @@ export function getAyatulKursiAudioUrl(reciter: ReciterId = 'sd.sudais'): string
   if (reciter === 'sd.maher') {
     return 'https://everyayah.com/data/Maher_AlMuaiqly_64kbps/002255.mp3';
   }
+  if (reciter === 'sd.dosari') {
+    return 'https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/002255.mp3';
+  }
+  if (reciter === 'sd.qatami') {
+    return 'https://everyayah.com/data/Nasser_Alqatami_128kbps/002255.mp3';
+  }
   return 'https://cdn.islamic.network/quran/audio/128/ar.alafasy/262.mp3';
+}
+
+export function getRabbanaAtinaAudioUrl(reciter: ReciterId = 'sd.sudais'): string {
+  if (reciter === 'sd.sudais') {
+    return 'https://everyayah.com/data/Abdurrahmaan_As-Sudais_192kbps/002201.mp3';
+  }
+  if (reciter === 'sd.dosari') {
+    return 'https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/002201.mp3';
+  }
+  if (reciter === 'sd.maher') {
+    return 'https://everyayah.com/data/Maher_AlMuaiqly_64kbps/002201.mp3';
+  }
+  if (reciter === 'sd.shuraim') {
+    return 'https://everyayah.com/data/Saood_ash-Shuraym_128kbps/002201.mp3';
+  }
+  if (reciter === 'sd.ghamdi') {
+    return 'https://everyayah.com/data/Ghamadi_40kbps/002201.mp3';
+  }
+  if (reciter === 'sd.qatami') {
+    return 'https://everyayah.com/data/Nasser_Alqatami_128kbps/002201.mp3';
+  }
+  if (reciter === 'ar.abdulbasitmurattal') {
+    return 'https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/002201.mp3';
+  }
+  return 'https://everyayah.com/data/Alafasy_128kbps/002201.mp3';
 }
 
 export function getBismillahAudioUrl(reciter: ReciterId = 'sd.sudais'): string {
@@ -69,7 +127,10 @@ export function getBismillahAudioUrl(reciter: ReciterId = 'sd.sudais'): string {
   if (reciter === 'sd.qatami') {
     return 'https://everyayah.com/data/Nasser_Alqatami_128kbps/001001.mp3';
   }
-  return 'https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/001001.mp3';
+  if (reciter === 'ar.abdulbasitmurattal') {
+    return 'https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/001001.mp3';
+  }
+  return 'https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/001001.mp3';
 }
 
 function formatClock(sec: number): string {
@@ -131,8 +192,8 @@ export const SurahAudioButton: React.FC<SurahAudioButtonProps> = ({
       .catch((err) => {
         if (cancelled) return;
         const name = err instanceof Error ? err.name : '';
-        if (name === 'AbortError') return;
         setLoading(false);
+        if (name === 'AbortError') return;
         setError('Audio unavailable right now.');
         onActivate(null);
       });
@@ -167,8 +228,10 @@ export const SurahAudioButton: React.FC<SurahAudioButtonProps> = ({
         preload="none"
         onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+        onCanPlay={() => setLoading(false)}
         onWaiting={() => setLoading(true)}
         onPlaying={() => setLoading(false)}
+        onPause={() => setLoading(false)}
         onEnded={() => {
           setCurrentTime(0);
           onActivate(null);
@@ -185,7 +248,7 @@ export const SurahAudioButton: React.FC<SurahAudioButtonProps> = ({
       <button
         type="button"
         onClick={handleToggle}
-        className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 ${
+        className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
           isActive
             ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412]'
             : 'bg-[#E7F0EE] dark:bg-[#5FA89A]/15 text-[#0F5149] dark:text-[#74B8AB] hover:bg-[#D7E6E2] dark:hover:bg-[#5FA89A]/25'

@@ -19,6 +19,70 @@ interface DuasViewProps {
   onAskAi: (prompt: string, mode: CompanionMode) => void;
 }
 
+const duaResultCache = new Map<string, GeneratedDua>();
+
+const DUA_SYNONYMS: Record<string, string[]> = {
+  health: ['heal', 'healing', 'sick', 'ill', 'illness', 'pain', 'cure', 'shifa', 'recovery', 'disease', 'wellbeing', 'strong'],
+  anxiety: ['anxious', 'worry', 'worried', 'stress', 'stressed', 'fear', 'grief', 'sad', 'depressed', 'panic', 'overwhelmed', 'peace'],
+  forgiveness: ['forgive', 'sin', 'sins', 'istighfar', 'repent', 'tawbah', 'mistake', 'mercy'],
+  guidance: ['guide', 'decision', 'confused', 'path', 'wisdom', 'exam', 'study', 'knowledge', 'job', 'work', 'rizq', 'sustenance'],
+  travel: ['journey', 'safar', 'trip', 'flight', 'drive', 'driving', 'safe'],
+  family: ['parents', 'mother', 'father', 'kids', 'children', 'marriage', 'spouse', 'home', 'leaving'],
+  debt: ['money', 'loan', 'poor', 'financial', 'provision', 'rizq', 'barakah', 'wealth'],
+  sleep: ['night', 'insomnia', 'rest', 'wake', 'morning', 'evening', 'protection'],
+  gratitude: ['thank', 'thanks', 'grateful', 'blessing', 'blessings', 'alhamdulillah'],
+};
+
+function findBestCuratedDua(input: string): GeneratedDua | null {
+  const q = input.toLowerCase().trim();
+  if (!q) return null;
+  const rawWords = q
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter(
+      (w) =>
+        w.length >= 3 &&
+        !['for', 'the', 'and', 'with', 'dua', 'need', 'want', 'give', 'please', 'help', 'make', 'find', 'about', 'that', 'this', 'from'].includes(w)
+    );
+  if (rawWords.length === 0) return null;
+
+  const expanded = new Set<string>(rawWords);
+  for (const w of rawWords) {
+    for (const [key, list] of Object.entries(DUA_SYNONYMS)) {
+      if (w === key || list.includes(w)) {
+        expanded.add(key);
+        list.forEach((s) => expanded.add(s));
+      }
+    }
+  }
+
+  let best: DuaItem | null = null;
+  let bestScore = 0;
+  for (const dua of CURATED_DUAS) {
+    const hay = `${dua.title} ${dua.category} ${dua.translation} ${dua.transliteration}`.toLowerCase();
+    let score = 0;
+    for (const term of expanded) {
+      if (dua.title.toLowerCase().includes(term)) score += 4;
+      else if (dua.category.toLowerCase().includes(term)) score += 3;
+      else if (hay.includes(term)) score += 1;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = dua;
+    }
+  }
+
+  if (!best || bestScore < 3) return null;
+  return {
+    title: best.title,
+    arabic: best.arabic,
+    transliteration: best.transliteration,
+    translation: best.translation,
+    source: best.source,
+    reflection: `Matched immediately from the authentic ${best.category} collection.`,
+  };
+}
+
 export const DuasView: React.FC<DuasViewProps> = ({
   bookmarks,
   onToggleBookmark,
@@ -90,8 +154,26 @@ export const DuasView: React.FC<DuasViewProps> = ({
     e.preventDefault();
     const trimmed = situation.trim();
     if (!trimmed || aiLoading) return;
-    setAiLoading(true);
     setAiError(null);
+
+    const cacheKey = `${language.code}::${trimmed.toLowerCase()}`;
+    const cached = duaResultCache.get(cacheKey);
+    if (cached) {
+      setAiDua(cached);
+      return;
+    }
+
+    // Instant 0ms match from verified Quranic & Prophetic duas when English is selected
+    if (language.code === 'en') {
+      const instantMatch = findBestCuratedDua(trimmed);
+      if (instantMatch) {
+        duaResultCache.set(cacheKey, instantMatch);
+        setAiDua(instantMatch);
+        return;
+      }
+    }
+
+    setAiLoading(true);
     try {
       const res = await fetch('/api/dua', {
         method: 'POST',
@@ -102,9 +184,15 @@ export const DuasView: React.FC<DuasViewProps> = ({
       if (!res.ok) {
         throw new Error(data.error || 'Could not generate a dua right now.');
       }
+      duaResultCache.set(cacheKey, data);
       setAiDua(data);
     } catch (err) {
-      setAiError(err instanceof Error ? err.message : 'Unable to reach AI Dua Finder.');
+      const fallback = findBestCuratedDua(trimmed);
+      if (fallback) {
+        setAiDua(fallback);
+      } else {
+        setAiError(err instanceof Error ? err.message : 'Unable to reach AI Dua Finder.');
+      }
     } finally {
       setAiLoading(false);
     }

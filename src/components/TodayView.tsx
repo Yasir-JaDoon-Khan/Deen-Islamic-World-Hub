@@ -96,7 +96,6 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const [editingTimes, setEditingTimes] = useState(false);
   const [showAzanPanel, setShowAzanPanel] = useState(false);
   const [showLocationPicker, setShowLocationPicker] = useState(false);
-  const [quickQuestion, setQuickQuestion] = useState('');
 
   const hasCustomTimes =
     Object.values(manualTimes || {}).some(Boolean) ||
@@ -190,17 +189,6 @@ export const TodayView: React.FC<TodayViewProps> = ({
     year: 'numeric',
   });
   const verseSaved = bookmarks.some((b) => b.id === dailyVerse.id);
-
-  const handleQuickSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = quickQuestion.trim();
-    if (!trimmed) {
-      onNavigate('ask');
-      return;
-    }
-    setQuickQuestion('');
-    onAskAi(trimmed, 'general');
-  };
 
   const handleGenerateReflection = async () => {
     if (reflectLoading) return;
@@ -610,35 +598,6 @@ export const TodayView: React.FC<TodayViewProps> = ({
         <p className="text-sm text-[#32403C] dark:text-[#CFD7D4] leading-relaxed">
           “{dailyDua.translation}” <span className="text-xs text-[#56635F] dark:text-[#98A6A1]">— {dailyDua.source}</span>
         </p>
-      </section>
-
-      {/* Ask Deen Islam World Hub Quick Bar */}
-      <section className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] p-6 sm:p-8">
-        <div className="flex flex-col lg:flex-row lg:items-center gap-6">
-          <div className="lg:w-1/3 space-y-1">
-            <h2 className="font-display text-2xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
-              Ask Deen Islam World Hub anything
-            </h2>
-            <p className="text-sm text-[#56635F] dark:text-[#98A6A1]">
-              Questions about Salah steps, Quran meanings, daily duas, or Islamic etiquette.
-            </p>
-          </div>
-          <form onSubmit={handleQuickSubmit} className="flex-1 flex flex-col sm:flex-row gap-3">
-            <input
-              type="text"
-              value={quickQuestion}
-              onChange={(e) => setQuickQuestion(e.target.value)}
-              placeholder="e.g., Write out what to recite in the final sitting of Maghrib"
-              className="flex-1 min-h-[46px] px-4 rounded-xl bg-[#F6F7F5] dark:bg-[#0D1412] border border-black/10 dark:border-white/15 text-sm text-[#17211E] dark:text-[#ECF0EE] placeholder:text-[#56635F]/75 dark:placeholder:text-[#98A6A1]/70 focus:outline-none focus:ring-2 focus:ring-[#0F5149]/35 dark:focus:ring-[#5FA89A]/40"
-            />
-            <button
-              type="submit"
-              className="min-h-[46px] px-6 rounded-xl bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412] text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
-            >
-              Ask Companion
-            </button>
-          </form>
-        </div>
       </section>
 
       {/* Verse of the Day Split + Written Salah Preview */}

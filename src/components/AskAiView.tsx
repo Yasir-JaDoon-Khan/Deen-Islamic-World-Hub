@@ -18,14 +18,6 @@ import { BookmarkItem, ChatMessage, ChatSource, CompanionMode } from '../types';
 import { useLanguage } from '../lib/i18n';
 import { RichText } from './RichText';
 
-const MODES: Array<{ id: CompanionMode; label: string; description: string }> = [
-  { id: 'general', label: 'General', description: 'Everyday guidance & Islam basics' },
-  { id: 'quran', label: 'Quran', description: 'Reflections & Tafsir themes' },
-  { id: 'dua', label: 'Dua', description: 'Written prayers & supplications' },
-  { id: 'fiqh', label: 'Worship', description: 'Salah, wudu, zakat & fasting' },
-  { id: 'history', label: 'Seerah', description: 'Prophetic stories & heritage' },
-];
-
 interface AskAiViewProps {
   messages: ChatMessage[];
   setMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
@@ -490,6 +482,36 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
         }
       }
 
+      const trailing = buffer.trim();
+      if (trailing.startsWith('data:')) {
+        const jsonStr = trailing.slice(5).trim();
+        if (jsonStr) {
+          try {
+            const evt = JSON.parse(jsonStr) as {
+              type: string;
+              text?: string;
+              sources?: ChatSource[];
+            };
+            if (evt.type === 'delta' && evt.text) {
+              fullReply += evt.text;
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantId ? { ...m, content: m.content + evt.text } : m
+                )
+              );
+            } else if (evt.type === 'sources' && Array.isArray(evt.sources)) {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantId ? { ...m, sources: evt.sources } : m
+                )
+              );
+            }
+          } catch {
+            // ignore partial trailing chunk
+          }
+        }
+      }
+
       if (autoSpeak && fullReply.trim()) {
         void handleToggleSpeak(
           {
@@ -654,7 +676,6 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
     void sendMessage(input, mode);
   };
 
-  const activeModeInfo = MODES.find((m) => m.id === mode) || MODES[0];
 
   return (
     <div className="animate-fade-in max-w-4xl mx-auto space-y-5">
@@ -668,44 +689,43 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
         }}
       />
 
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-black/[0.08] dark:border-white/[0.1] pb-4">
-        <div>
-          <p className="text-xs font-medium text-[#0F5149] dark:text-[#74B8AB] mb-1">
-            AI Islamic Companion · Search &amp; Voice
-          </p>
-          <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
-            Ask Deen Islam World Hub
-          </h1>
-          <p className="text-sm text-[#56635F] dark:text-[#98A6A1] mt-1">
-            {activeModeInfo.description} · Type or tap the mic to ask in English, Urdu, Pashto, or Arabic.
-          </p>
+      {/* Unified Ask AI Card */}
+      <section className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] shadow-sm overflow-hidden">
+        {/* Compact Header */}
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-6 pt-4 pb-3 border-b border-black/[0.06] dark:border-white/[0.08]">
+          <div className="min-w-0">
+            <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#17211E] dark:text-[#ECF0EE] leading-tight">
+              Ask Deen Islam World Hub
+            </h1>
+            <p className="text-xs text-[#56635F] dark:text-[#98A6A1] mt-0.5 truncate">
+              Type or tap the mic to ask in any world language.
+            </p>
+          </div>
+
+          {messages.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                abortRef.current?.abort();
+                stopSpeech();
+                setMessages([]);
+                setErrorMsg(null);
+              }}
+              className="min-h-[34px] px-3 rounded-lg border border-black/10 dark:border-white/15 text-xs font-medium text-[#56635F] dark:text-[#98A6A1] hover:text-[#17211E] dark:hover:text-[#ECF0EE] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              New chat
+            </button>
+          )}
         </div>
 
-        {messages.length > 0 && (
-          <button
-            type="button"
-            onClick={() => {
-              abortRef.current?.abort();
-              stopSpeech();
-              setMessages([]);
-              setErrorMsg(null);
-            }}
-            className="min-h-[38px] px-3.5 py-2 rounded-lg border border-black/10 dark:border-white/15 text-xs font-medium text-[#56635F] dark:text-[#98A6A1] hover:text-[#17211E] dark:hover:text-[#ECF0EE] inline-flex items-center gap-1.5 self-start sm:self-auto whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            New chat
-          </button>
-        )}
-      </div>
-
-      {/* Top Always-Visible Search + Voice Ask AI Bar */}
-      <section className="bg-white dark:bg-[#141E1B] rounded-2xl border border-[#0F5149]/25 dark:border-[#5FA89A]/35 p-3 sm:p-3.5 shadow-sm space-y-2.5">
-        <form onSubmit={handleSubmit} className="flex items-center gap-2">
-          <div className="relative flex-1 min-w-0">
-            <Search className="w-4 h-4 text-[#0F5149] dark:text-[#74B8AB] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              ref={searchInputRef}
+        {/* Single Search + Voice Ask AI Bar & Compact Controls */}
+        <div className="p-3.5 sm:p-5 space-y-2.5">
+          <form onSubmit={handleSubmit} className="flex items-center gap-2">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 text-[#0F5149] dark:text-[#74B8AB] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                ref={searchInputRef}
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -821,30 +841,11 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
             </button>
           </div>
         </div>
-      </section>
+        </div>
 
-      {/* Mode Selector */}
-      <div className="flex items-center gap-1 p-1 bg-[#EFF2F0] dark:bg-[#1B2724] rounded-xl overflow-x-auto max-w-full w-fit">
-        {MODES.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setMode(item.id)}
-            className={`min-h-[38px] px-4 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              mode === item.id
-                ? 'bg-white dark:bg-[#141E1B] text-[#0F5149] dark:text-[#74B8AB] shadow-xs'
-                : 'text-[#56635F] dark:text-[#98A6A1] hover:text-[#17211E] dark:hover:text-[#ECF0EE]'
-            }`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Conversation Area — rendered only when messages or an error exist */}
-      {(messages.length > 0 || errorMsg) && (
-        <div className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] flex flex-col">
-          <div className="flex-1 p-5 sm:p-8 space-y-6 overflow-y-auto max-h-[62vh]">
+        {/* Conversation Area inside the same unified card */}
+        {(messages.length > 0 || errorMsg) && (
+          <div className="border-t border-black/[0.06] dark:border-white/[0.08] p-4 sm:p-6 space-y-5 overflow-y-auto max-h-[62vh]">
             {messages.map((msg) => {
               const saved = bookmarks.some((b) => b.id === msg.id);
               const isSpeakingThis = speakingMsgId === msg.id;
@@ -926,46 +927,23 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
                       </div>
 
                       {msg.content ? (
-                        <>
-                          <RichText text={msg.content} />
-                          {msg.sources && msg.sources.length > 0 && (
-                            <div className="pt-2 flex flex-wrap items-center gap-1.5">
-                              <span className="text-[11px] font-medium text-[#56635F] dark:text-[#98A6A1]">
-                                Sources:
-                              </span>
-                              {msg.sources.map((src) => {
-                                let label = src.title || src.url;
-                                if (!src.title) {
-                                  try {
-                                    label = new URL(src.url).hostname.replace(/^www\./, '');
-                                  } catch {
-                                    label = 'Source';
-                                  }
-                                }
-                                return (
-                                  <a
-                                    key={src.url}
-                                    href={src.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F6F7F5] dark:bg-[#0D1412] border border-black/[0.08] dark:border-white/[0.1] text-[11px] text-[#0F5149] dark:text-[#74B8AB] hover:underline max-w-[200px]"
-                                  >
-                                    <span className="truncate">{label}</span>
-                                    <ExternalLink className="w-2.5 h-2.5 shrink-0" />
-                                  </a>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </>
+                        <RichText text={msg.content} />
                       ) : (
                         <div
                           className="inline-flex items-center gap-2 py-0.5 text-sm text-[#56635F] dark:text-[#98A6A1]"
                           role="status"
                           aria-live="polite"
-                          aria-label="Searching for an answer"
+                          aria-label={
+                            msg.sources && msg.sources.length > 0
+                              ? 'Answering from source'
+                              : 'Searching for an answer'
+                          }
                         >
-                          <span>Searching</span>
+                          <span>
+                            {msg.sources && msg.sources.length > 0
+                              ? 'Answering from source'
+                              : 'Searching'}
+                          </span>
                           <span className="inline-flex items-end gap-1 h-4" aria-hidden="true">
                             <span
                               className="w-1.5 h-1.5 rounded-full bg-[#0F5149] dark:bg-[#74B8AB] animate-wave-dot"
@@ -982,6 +960,36 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
                           </span>
                         </div>
                       )}
+
+                      {msg.sources && msg.sources.length > 0 && (
+                        <div className="pt-2 flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] font-medium text-[#56635F] dark:text-[#98A6A1]">
+                            Sources:
+                          </span>
+                          {msg.sources.map((src) => {
+                            let label = src.title || src.url;
+                            if (!src.title) {
+                              try {
+                                label = new URL(src.url).hostname.replace(/^www\./, '');
+                              } catch {
+                                label = 'Source';
+                              }
+                            }
+                            return (
+                              <a
+                                key={src.url}
+                                href={src.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F6F7F5] dark:bg-[#0D1412] border border-black/[0.08] dark:border-white/[0.1] text-[11px] text-[#0F5149] dark:text-[#74B8AB] hover:underline max-w-[200px]"
+                              >
+                                <span className="truncate">{label}</span>
+                                <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                              </a>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -995,8 +1003,8 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
             )}
             <div ref={bottomRef} />
           </div>
-        </div>
-      )}
+        )}
+      </section>
     </div>
   );
 };

@@ -70,7 +70,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
   const [detailError, setDetailError] = useState<string | null>(null);
 
   // Shared reciter & audio state for BOTH the Surah list and detail reader
-  const [reciter, setReciter] = useState<ReciterId>('sd.sudais');
+  const [reciter, setReciter] = useState<ReciterId>('sd.islam');
   const [playingSurahNumber, setPlayingSurahNumber] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [audioLoading, setAudioLoading] = useState(false);

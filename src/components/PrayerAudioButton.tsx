@@ -78,11 +78,14 @@ export const PrayerAudioButton: React.FC<PrayerAudioButtonProps> = ({
       let src = audioUrl || clientAudioCache.get(id) || resolvedUrl;
       if (!src && arabicText) {
         setLoading(true);
+        const controller = new AbortController();
+        const timeoutId = window.setTimeout(() => controller.abort(), 12000);
         try {
           const res = await fetch('/api/tts', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text: arabicText }),
+            body: JSON.stringify({ text: arabicText, lang: 'ar' }),
+            signal: controller.signal,
           });
           if (!res.ok) {
             const payload = (await res.json().catch(() => ({}))) as { error?: string };
@@ -97,10 +100,19 @@ export const PrayerAudioButton: React.FC<PrayerAudioButtonProps> = ({
         } catch (err) {
           if (!cancelled) {
             setLoading(false);
-            setError(err instanceof Error ? err.message : 'Audio unavailable right now.');
+            const isAbort = err instanceof Error && err.name === 'AbortError';
+            setError(
+              isAbort
+                ? 'Audio took too long to load. Tap again to retry.'
+                : err instanceof Error
+                  ? err.message
+                  : 'Audio unavailable right now.'
+            );
             onActivate(null);
           }
           return;
+        } finally {
+          window.clearTimeout(timeoutId);
         }
       }
 
@@ -108,9 +120,8 @@ export const PrayerAudioButton: React.FC<PrayerAudioButtonProps> = ({
 
       const el = audioRef.current;
       if (!el) return;
-      if (el.getAttribute('src') !== src) {
+      if (el.src !== src && el.getAttribute('src') !== src) {
         el.src = src;
-        el.load();
       }
       el.playbackRate = playbackRate;
       setLoading(true);
@@ -120,8 +131,8 @@ export const PrayerAudioButton: React.FC<PrayerAudioButtonProps> = ({
       } catch (err) {
         if (cancelled) return;
         const name = err instanceof Error ? err.name : '';
-        if (name === 'AbortError') return;
         setLoading(false);
+        if (name === 'AbortError') return;
         setError(
           name === 'NotAllowedError'
             ? 'Tap Listen to allow audio playback.'
@@ -163,10 +174,14 @@ export const PrayerAudioButton: React.FC<PrayerAudioButtonProps> = ({
         preload="none"
         onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+        onLoadedData={() => setLoading(false)}
+        onCanPlay={() => setLoading(false)}
         onWaiting={() => setLoading(true)}
         onPlaying={() => setLoading(false)}
+        onPause={() => setLoading(false)}
         onEnded={() => {
           setCurrentTime(0);
+          setLoading(false);
           if (onEnded) {
             onEnded();
           } else {
@@ -174,8 +189,8 @@ export const PrayerAudioButton: React.FC<PrayerAudioButtonProps> = ({
           }
         }}
         onError={() => {
+          setLoading(false);
           if (isActive) {
-            setLoading(false);
             setError('Audio stream unavailable right now.');
             onActivate(null);
           }

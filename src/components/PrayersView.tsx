@@ -20,6 +20,7 @@ import { formatTime } from '../lib/prayerTimes';
 import {
   getAyatulKursiAudioUrl,
   getBismillahAudioUrl,
+  getRabbanaAtinaAudioUrl,
   getSurahAudioUrl,
   RECITERS,
   SurahAudioButton,
@@ -28,6 +29,38 @@ import {
 import { PrayerAudioButton } from './PrayerAudioButton';
 import { QuranView } from './QuranView';
 import { UrduNaatView } from './UrduNaatView';
+
+// Verified real human Arabic recitations (transcribed & matched from Hisnul Muslim Audio)
+const VERIFIED_SALAH_HUMAN_AUDIO: Record<string, { url: string; label: string }> = {
+  sana: {
+    url: 'https://archive.org/download/HisnulMuslimAudio_201510/n24.mp3',
+    label: 'Sana (Human Audio)',
+  },
+  ruku: {
+    url: 'https://archive.org/download/HisnulMuslimAudio_201510/n29.mp3',
+    label: 'Ruku (Human Audio)',
+  },
+  'qiyam-rise': {
+    url: 'https://archive.org/download/HisnulMuslimAudio_201510/n35.mp3',
+    label: 'Rabbana lakal-hamd (Human)',
+  },
+  sujood: {
+    url: 'https://archive.org/download/HisnulMuslimAudio_201510/n37.mp3',
+    label: 'Sujood (Human Audio)',
+  },
+  jalsah: {
+    url: 'https://archive.org/download/HisnulMuslimAudio_201510/n44.mp3',
+    label: 'Jalsah (Human Audio)',
+  },
+  tashahhud: {
+    url: 'https://archive.org/download/HisnulMuslimAudio_201510/n48.mp3',
+    label: 'At-Tahiyyat (Human Audio)',
+  },
+  durood: {
+    url: 'https://archive.org/download/HisnulMuslimAudio_201510/n49.mp3',
+    label: 'Durood Ibrahim (Human)',
+  },
+};
 
 type PrayersSubTab = 'steps' | 'daily' | 'surahs' | 'special' | 'quran' | 'naat';
 type ArabicSize = 'sm' | 'md' | 'lg';
@@ -307,10 +340,10 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-0.5">
                 <p className="text-sm font-medium text-[#17211E] dark:text-[#ECF0EE]">
-                  Prayer Way Audio Guide · Imam-e-Kaaba Recitation
+                  Prayer Way Audio Guide · Real Human Recitations
                 </p>
                 <p className="text-xs text-[#56635F] dark:text-[#98A6A1]">
-                  Listen to Al-Fatihah in {selectedReciterMeta.label}’s voice, and every Salah step at 0.8× slow speed to learn clearly.
+                  Real human audio for Sana, Ruku, Sujood, Jalsah, At-Tahiyyat, Durood Ibrahim, and {selectedReciterMeta.label}’s recitation — with 0.8× slow speed to learn clearly.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
@@ -491,6 +524,30 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                       id={step.id}
                       label={`Bismillah (${selectedReciterMeta.shortLabel})`}
                       audioUrl={getBismillahAudioUrl(reciter)}
+                      activeId={activePrayerAudioId}
+                      onActivate={(nextId) => {
+                        setActiveAudioSurah(null);
+                        setActivePrayerAudioId(nextId);
+                      }}
+                      onEnded={() => handleStepEnded(stepIndex)}
+                    />
+                  ) : step.id === 'dua-before-salam' ? (
+                    <PrayerAudioButton
+                      id={step.id}
+                      label={`Rabbana Atina (${selectedReciterMeta.shortLabel})`}
+                      audioUrl={getRabbanaAtinaAudioUrl(reciter)}
+                      activeId={activePrayerAudioId}
+                      onActivate={(nextId) => {
+                        setActiveAudioSurah(null);
+                        setActivePrayerAudioId(nextId);
+                      }}
+                      onEnded={() => handleStepEnded(stepIndex)}
+                    />
+                  ) : VERIFIED_SALAH_HUMAN_AUDIO[step.id] ? (
+                    <PrayerAudioButton
+                      id={step.id}
+                      label={VERIFIED_SALAH_HUMAN_AUDIO[step.id].label}
+                      audioUrl={VERIFIED_SALAH_HUMAN_AUDIO[step.id].url}
                       activeId={activePrayerAudioId}
                       onActivate={(nextId) => {
                         setActiveAudioSurah(null);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   CircleDot,
@@ -48,19 +48,20 @@ import { resolveAzanPreferences } from './lib/azan';
 import { sendNoorNotification } from './lib/notifications';
 import { TodayView } from './components/TodayView';
 import { PrayersView } from './components/PrayersView';
-import { QuranView } from './components/QuranView';
 import { DuasView } from './components/DuasView';
 import { TasbihView } from './components/TasbihView';
-import { UrduNaatView } from './components/UrduNaatView';
-import { QiblaView } from './components/QiblaView';
-import { SavedView } from './components/SavedView';
-import { AskAiView } from './components/AskAiView';
-import { BayanatView } from './components/BayanatView';
-import { AzanAlertModal } from './components/AzanAlertModal';
-import { SettingsModal } from './components/SettingsModal';
-import { LanguageModal } from './components/LanguageModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { useLanguage } from './lib/i18n';
+
+const QuranView = lazy(() => import('./components/QuranView').then((m) => ({ default: m.QuranView })));
+const UrduNaatView = lazy(() => import('./components/UrduNaatView').then((m) => ({ default: m.UrduNaatView })));
+const QiblaView = lazy(() => import('./components/QiblaView').then((m) => ({ default: m.QiblaView })));
+const SavedView = lazy(() => import('./components/SavedView').then((m) => ({ default: m.SavedView })));
+const AskAiView = lazy(() => import('./components/AskAiView').then((m) => ({ default: m.AskAiView })));
+const BayanatView = lazy(() => import('./components/BayanatView').then((m) => ({ default: m.BayanatView })));
+const AzanAlertModal = lazy(() => import('./components/AzanAlertModal').then((m) => ({ default: m.AzanAlertModal })));
+const SettingsModal = lazy(() => import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal })));
+const LanguageModal = lazy(() => import('./components/LanguageModal').then((m) => ({ default: m.LanguageModal })));
 
 const PRAYER_ORDER: PrayerName[] = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 const VALID_TABS: ViewTab[] = [
@@ -226,11 +227,16 @@ export default function App() {
 
   const azanPrefs = useMemo(() => resolveAzanPreferences(preferences.azan), [preferences.azan]);
 
-  // Clock tick, Azan arrival detector, and native Prayer & Daily Dua reminder notifications
+  // Clock tick (minute-granularity state updates to prevent 60x/min full-app re-renders)
+  // while still checking Azan and Daily Dua triggers every 5 seconds.
+  const lastMinuteRef = useRef<number>(now.getMinutes());
   useEffect(() => {
     const intervalId = window.setInterval(() => {
       const current = new Date();
-      setNow(current);
+      if (current.getMinutes() !== lastMinuteRef.current) {
+        lastMinuteRef.current = current.getMinutes();
+        setNow(current);
+      }
 
       const dayKey = formatDateKey(current);
       const currentMs = current.getTime();
@@ -289,7 +295,7 @@ export default function App() {
           });
         }
       }
-    }, 1000);
+    }, 5000);
 
     return () => window.clearInterval(intervalId);
   }, [azanPrefs, prayerTimes, reminderPrefs]);
@@ -450,11 +456,12 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Content with smooth native-style view transition */}
+      {/* Main Content with smooth native-style view transition & lazy chunk loading */}
       <main
         key={activeTab}
         className="animate-app-view flex-1 w-full max-w-7xl mx-auto px-4 sm:px-8 pt-6 sm:pt-10 pb-28 md:pb-16"
       >
+        <Suspense fallback={<div className="h-32" aria-busy="true" />}>
         {activeTab === 'today' && (
           <TodayView
             now={now}
@@ -546,6 +553,7 @@ export default function App() {
             onToggleBookmark={handleToggleBookmark}
           />
         )}
+        </Suspense>
       </main>
 
       {/* Quiet Footer */}
@@ -555,7 +563,7 @@ export default function App() {
             <span className="font-display text-lg font-semibold text-[#0F5149] dark:text-[#74B8AB]">
               Deen Islam World Hub
             </span>
-            <span>Daily AI Muslim Companion · Quran, Prayer Times, Azan &amp; Duas</span>
+            <span>Quran, Prayer Times, Azan, Duas, Bayanat &amp; Naat</span>
           </div>
           <div className="flex items-center gap-6">
             <button
@@ -646,40 +654,46 @@ export default function App() {
       </nav>
 
       {/* Live Azan Alert Modal when prayer time completes */}
-      {activeAzanAlert && (
-        <AzanAlertModal
-          prayerName={activeAzanAlert.prayerName}
-          prayerTime={activeAzanAlert.prayerTime}
-          voice={azanPrefs.voice}
-          autoPlay={azanPrefs.autoPlay}
-          onChangeVoice={handleChangeAzanVoice}
-          onMarkPrayed={handleMarkPrayerDone}
-          onDismiss={() => setActiveAzanAlert(null)}
-        />
-      )}
+      <Suspense fallback={null}>
+        {activeAzanAlert && (
+          <AzanAlertModal
+            prayerName={activeAzanAlert.prayerName}
+            prayerTime={activeAzanAlert.prayerTime}
+            voice={azanPrefs.voice}
+            autoPlay={azanPrefs.autoPlay}
+            onChangeVoice={handleChangeAzanVoice}
+            onMarkPrayed={handleMarkPrayerDone}
+            onDismiss={() => setActiveAzanAlert(null)}
+          />
+        )}
+
+        {/* Settings Modal */}
+        {settingsOpen && (
+          <SettingsModal
+            open={settingsOpen}
+            onClose={() => setSettingsOpen(false)}
+            preferences={preferences}
+            setPreferences={setPreferences}
+            reminderPrefs={reminderPrefs}
+            setReminderPrefs={setReminderPrefs}
+            prayerTimes={prayerTimes}
+            theme={theme}
+            onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+            bookmarkCount={bookmarks.length}
+            onNavigate={handleNavigate}
+            onTestAzan={handleTestAzan}
+            onOpenLanguagePicker={() => setLanguageOpen(true)}
+          />
+        )}
+
+        {/* World Languages Modal */}
+        {languageOpen && (
+          <LanguageModal open={languageOpen} onClose={() => setLanguageOpen(false)} />
+        )}
+      </Suspense>
 
       {/* Subtle Offline / Back-Online Status Badge */}
       <OfflineIndicator />
-
-      {/* Settings Modal */}
-      <SettingsModal
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        preferences={preferences}
-        setPreferences={setPreferences}
-        reminderPrefs={reminderPrefs}
-        setReminderPrefs={setReminderPrefs}
-        prayerTimes={prayerTimes}
-        theme={theme}
-        onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
-        bookmarkCount={bookmarks.length}
-        onNavigate={handleNavigate}
-        onTestAzan={handleTestAzan}
-        onOpenLanguagePicker={() => setLanguageOpen(true)}
-      />
-
-      {/* World Languages Modal */}
-      <LanguageModal open={languageOpen} onClose={() => setLanguageOpen(false)} />
     </div>
   );
 }
