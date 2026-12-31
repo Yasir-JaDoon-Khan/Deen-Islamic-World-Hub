@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { BookmarkItem, ChatMessage, ChatSource, CompanionMode } from '../types';
-import { AI_STARTERS_BY_MODE } from '../data/islamicData';
+import { useLanguage } from '../lib/i18n';
 import { RichText } from './RichText';
 
 const MODES: Array<{ id: CompanionMode; label: string; description: string }> = [
@@ -88,6 +88,7 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
 
   // Voice playback (streaming PCM via AudioContext + WAV fallback)
   const [autoSpeak, setAutoSpeak] = useState(true);
+  const { language } = useLanguage();
   const [useWebSearch, setUseWebSearch] = useState(true);
   const [selectedVoice, setSelectedVoice] = useState<AiVoiceId>('Charon');
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
@@ -399,15 +400,34 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
     abortRef.current = controller;
 
     try {
-      const response = await fetch('/api/ask', {
+      let response = await fetch('/api/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: historyPayload, mode: activeMode, useWebSearch }),
+        body: JSON.stringify({
+          messages: historyPayload,
+          mode: activeMode,
+          useWebSearch,
+          preferredLanguage: language.name,
+        }),
         signal: controller.signal,
       });
 
+      if (!response.ok && useWebSearch && response.status >= 500) {
+        response = await fetch('/api/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            messages: historyPayload,
+            mode: activeMode,
+            useWebSearch: false,
+            preferredLanguage: language.name,
+          }),
+          signal: controller.signal,
+        });
+      }
+
       if (!response.ok) {
-        let serverError = 'Unable to connect to the AI companion.';
+        let serverError = 'Unable to connect right now. Please check your connection and try again.';
         try {
           const data = (await response.json()) as { error?: string };
           if (data.error) serverError = data.error;
@@ -634,7 +654,6 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
     void sendMessage(input, mode);
   };
 
-  const starters = AI_STARTERS_BY_MODE[mode] || AI_STARTERS_BY_MODE.general;
   const activeModeInfo = MODES.find((m) => m.id === mode) || MODES[0];
 
   return (
@@ -656,7 +675,7 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
             AI Islamic Companion · Search &amp; Voice
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
-            Ask Noor
+            Ask Deen Islam World Hub
           </h1>
           <p className="text-sm text-[#56635F] dark:text-[#98A6A1] mt-1">
             {activeModeInfo.description} · Type or tap the mic to ask in English, Urdu, Pashto, or Arabic.
@@ -822,44 +841,11 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
         ))}
       </div>
 
-      {/* Conversation Area */}
-      <div className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] min-h-[380px] flex flex-col">
-        <div className="flex-1 p-5 sm:p-8 space-y-6 overflow-y-auto max-h-[62vh]">
-          {messages.length === 0 ? (
-            <div className="py-4 space-y-6">
-              <div className="space-y-2 max-w-xl">
-                <p className="font-arabic text-2xl text-[#967232] dark:text-[#C9A45C]" dir="rtl">
-                  السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ
-                </p>
-                <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
-                  How may I help you today?
-                </h2>
-                <p className="text-sm text-[#56635F] dark:text-[#98A6A1] leading-relaxed">
-                  Use the search bar or voice mic above to ask about Salah, Quran meanings, duas, respect, barakah, or daily Muslim life.
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                <p className="text-xs font-medium text-[#56635F] dark:text-[#98A6A1]">
-                  Suggested questions
-                </p>
-                <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08] border-t border-b border-black/[0.06] dark:border-white/[0.08]">
-                  {starters.map((starter) => (
-                    <button
-                      key={starter}
-                      type="button"
-                      onClick={() => void sendMessage(starter, mode)}
-                      className="w-full py-3.5 text-left text-sm text-[#17211E] dark:text-[#ECF0EE] hover:text-[#0F5149] dark:hover:text-[#74B8AB] transition-colors flex items-center justify-between gap-4 cursor-pointer"
-                    >
-                      <span>{starter}</span>
-                      <Send className="w-3.5 h-3.5 opacity-45 shrink-0" />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          ) : (
-            messages.map((msg) => {
+      {/* Conversation Area — rendered only when messages or an error exist */}
+      {(messages.length > 0 || errorMsg) && (
+        <div className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] flex flex-col">
+          <div className="flex-1 p-5 sm:p-8 space-y-6 overflow-y-auto max-h-[62vh]">
+            {messages.map((msg) => {
               const saved = bookmarks.some((b) => b.id === msg.id);
               const isSpeakingThis = speakingMsgId === msg.id;
               const isLoadingSpeech = loadingSpeechId === msg.id;
@@ -880,7 +866,7 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2 text-xs text-[#56635F] dark:text-[#98A6A1]">
                         <span className="font-medium text-[#0F5149] dark:text-[#74B8AB]">
-                          Noor · {msg.timestamp}
+                          Deen Islam World Hub · {msg.timestamp}
                         </span>
                         {msg.content && (
                           <div className="flex items-center gap-1">
@@ -1000,64 +986,17 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
                   )}
                 </div>
               );
-            })
-          )}
+            })}
 
-          {errorMsg && (
-            <div className="p-4 rounded-xl bg-[#FEF2F2] dark:bg-[#451A1A]/40 border border-[#FECACA] dark:border-[#991B1B]/50 text-sm text-[#991B1B] dark:text-[#FCA5A5]">
-              {errorMsg}
-            </div>
-          )}
-          <div ref={bottomRef} />
-        </div>
-
-        {/* Bottom Reply Composer with Voice */}
-        <form
-          onSubmit={handleSubmit}
-          className="border-t border-black/[0.08] dark:border-white/[0.1] p-3.5 sm:p-4 flex items-end gap-2"
-        >
-          <textarea
-            rows={1}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                void sendMessage(input, mode);
-              }
-            }}
-            placeholder="Ask a follow-up question…"
-            className="flex-1 min-h-[44px] max-h-36 resize-none px-4 py-2.5 rounded-xl bg-[#F6F7F5] dark:bg-[#0D1412] border border-black/10 dark:border-white/15 text-sm sm:text-[15px] text-[#17211E] dark:text-[#ECF0EE] placeholder:text-[#56635F]/75 dark:placeholder:text-[#98A6A1]/70 focus:outline-none focus:ring-2 focus:ring-[#0F5149]/35 dark:focus:ring-[#5FA89A]/40"
-          />
-          <button
-            type="button"
-            onClick={() => void handleToggleVoice()}
-            disabled={isTranscribing || isStreaming}
-            aria-label={isRecording ? 'Stop recording' : 'Voice question'}
-            className={`min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-50 ${
-              isRecording
-                ? 'bg-[#B91C1C] text-white animate-pulse'
-                : 'bg-[#E7F0EE] dark:bg-[#5FA89A]/20 text-[#0F5149] dark:text-[#74B8AB]'
-            }`}
-          >
-            {isTranscribing ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : isRecording ? (
-              <Square className="w-3.5 h-3.5 fill-current" />
-            ) : (
-              <Mic className="w-4 h-4" />
+            {errorMsg && (
+              <div className="p-4 rounded-xl bg-[#FEF2F2] dark:bg-[#451A1A]/40 border border-[#FECACA] dark:border-[#991B1B]/50 text-sm text-[#991B1B] dark:text-[#FCA5A5]">
+                {errorMsg}
+              </div>
             )}
-          </button>
-          <button
-            type="submit"
-            disabled={!input.trim() || isStreaming}
-            className="min-h-[44px] px-4 rounded-xl bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412] text-sm font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-45 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Send className="w-4 h-4" />
-            Send
-          </button>
-        </form>
-      </div>
+            <div ref={bottomRef} />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -30,6 +30,7 @@ import {
   toTimeInputValue,
 } from '../lib/prayerTimes';
 import { SALAH_STEPS } from '../data/salahData';
+import { CURATED_DUAS } from '../data/islamicData';
 import { LocationPicker } from './LocationPicker';
 import { AzanSettingsPanel } from './AzanSettingsPanel';
 import { resolveAzanPreferences } from '../lib/azan';
@@ -64,6 +65,7 @@ interface TodayViewProps {
   prayerTimes: PrayerTimesResult;
   completedPrayers: Record<PrayerName, boolean>;
   onTogglePrayer: (name: PrayerName) => void;
+  onSetAllPrayers: (done: boolean) => void;
   dailyVerse: QuranVerse;
   bookmarks: BookmarkItem[];
   onToggleBookmark: (item: Omit<BookmarkItem, 'savedAt'>) => void;
@@ -80,6 +82,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   prayerTimes,
   completedPrayers,
   onTogglePrayer,
+  onSetAllPrayers,
   dailyVerse,
   bookmarks,
   onToggleBookmark,
@@ -172,11 +175,19 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
   const nextPrayer = getNextPrayer(prayerTimes, now);
   const completedCount = PRAYER_ORDER.filter((p) => completedPrayers[p]).length;
+  const allPrayersDone = completedCount === 5;
+  const prayerProgressPct = Math.round((completedCount / 5) * 100);
+  const dayOfYear = Math.floor(
+    (now.getTime() - new Date(now.getFullYear(), 0, 0).getTime()) / 86_400_000
+  );
+  const dailyDua = CURATED_DUAS[dayOfYear % CURATED_DUAS.length];
+  const dailyDuaSaved = bookmarks.some((b) => b.id === dailyDua.id);
   const hijriDate = formatHijriDate(now);
   const gregorianDate = now.toLocaleDateString('en-US', {
     weekday: 'long',
     month: 'long',
     day: 'numeric',
+    year: 'numeric',
   });
   const verseSaved = bookmarks.some((b) => b.id === dailyVerse.id);
 
@@ -296,7 +307,19 @@ export const TodayView: React.FC<TodayViewProps> = ({
               Tap any prayer to mark it completed, or adjust times to match your local masjid.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => onSetAllPrayers(!allPrayersDone)}
+              className={`active-press min-h-[38px] px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                allPrayersDone
+                  ? 'bg-[#EFF2F0] dark:bg-[#1B2724] text-[#32403C] dark:text-[#CFD7D4] border border-black/10 dark:border-white/15'
+                  : 'bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412]'
+              }`}
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              {allPrayersDone ? 'Clear all 5' : 'Mark all 5 done'}
+            </button>
             {hasCustomTimes && (
               <button
                 type="button"
@@ -339,6 +362,31 @@ export const TodayView: React.FC<TodayViewProps> = ({
               Qibla
               <ArrowRight className="w-4 h-4" />
             </button>
+          </div>
+        </div>
+
+        {/* Daily Prayer Progress Bar */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs text-[#56635F] dark:text-[#98A6A1]">
+            <span className="font-medium">
+              {allPrayersDone ? 'MashaAllah — all 5 prayers completed today!' : `${completedCount} of 5 prayers done`}
+            </span>
+            <span className="font-mono-num text-[#0F5149] dark:text-[#74B8AB] font-medium">
+              {prayerProgressPct}%
+            </span>
+          </div>
+          <div
+            className="h-2 w-full rounded-full bg-[#EFF2F0] dark:bg-[#1B2724] overflow-hidden"
+            role="progressbar"
+            aria-valuenow={completedCount}
+            aria-valuemin={0}
+            aria-valuemax={5}
+            aria-label="Today's prayer progress"
+          >
+            <div
+              className="h-full rounded-full bg-[#0F5149] dark:bg-[#5FA89A] transition-all duration-300"
+              style={{ width: `${prayerProgressPct}%` }}
+            />
           </div>
         </div>
 
@@ -511,12 +559,65 @@ export const TodayView: React.FC<TodayViewProps> = ({
         </div>
       </section>
 
-      {/* Ask Noor Quick Bar */}
+      {/* Daily Dua Reminder */}
+      <section className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] p-5 sm:p-6 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-medium text-[#967232] dark:text-[#C9A45C]">
+              Daily Reminder · {dailyDua.category}
+            </p>
+            <h2 className="font-display text-2xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+              {dailyDua.title}
+            </h2>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="active-press min-h-[36px] px-3 rounded-lg bg-[#E7F0EE] dark:bg-[#5FA89A]/15 text-[#0F5149] dark:text-[#74B8AB] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <BellRing className="w-3.5 h-3.5" />
+              Reminder settings
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onToggleBookmark({
+                  id: dailyDua.id,
+                  kind: 'dua',
+                  title: dailyDua.title,
+                  arabic: dailyDua.arabic,
+                  transliteration: dailyDua.transliteration,
+                  content: dailyDua.translation,
+                  source: dailyDua.source,
+                })
+              }
+              className="active-press min-h-[36px] px-3 rounded-lg border border-black/10 dark:border-white/15 text-xs font-medium text-[#56635F] dark:text-[#98A6A1] inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Bookmark
+                className={`w-3.5 h-3.5 ${
+                  dailyDuaSaved ? 'fill-[#967232] text-[#967232] dark:fill-[#C9A45C] dark:text-[#C9A45C]' : ''
+                }`}
+              />
+              {dailyDuaSaved ? 'Saved' : 'Save'}
+            </button>
+          </div>
+        </div>
+        <p dir="rtl" className="font-arabic text-right text-2xl sm:text-3xl leading-[2.1] text-[#17211E] dark:text-[#ECF0EE]">
+          {dailyDua.arabic}
+        </p>
+        <p className="text-xs italic text-[#0F5149] dark:text-[#74B8AB]">{dailyDua.transliteration}</p>
+        <p className="text-sm text-[#32403C] dark:text-[#CFD7D4] leading-relaxed">
+          “{dailyDua.translation}” <span className="text-xs text-[#56635F] dark:text-[#98A6A1]">— {dailyDua.source}</span>
+        </p>
+      </section>
+
+      {/* Ask Deen Islam World Hub Quick Bar */}
       <section className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] p-6 sm:p-8">
         <div className="flex flex-col lg:flex-row lg:items-center gap-6">
           <div className="lg:w-1/3 space-y-1">
             <h2 className="font-display text-2xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
-              Ask Noor anything
+              Ask Deen Islam World Hub anything
             </h2>
             <p className="text-sm text-[#56635F] dark:text-[#98A6A1]">
               Questions about Salah steps, Quran meanings, daily duas, or Islamic etiquette.

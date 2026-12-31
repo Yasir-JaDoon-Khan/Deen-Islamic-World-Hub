@@ -4,6 +4,7 @@ import {
   BellOff,
   Bookmark,
   Compass,
+  Globe,
   MapPin,
   Moon,
   RotateCcw,
@@ -11,6 +12,7 @@ import {
   Sun,
   X,
 } from 'lucide-react';
+import { useLanguage } from '../lib/i18n';
 import {
   AsrJuristic,
   AzanPreferences,
@@ -50,6 +52,7 @@ interface SettingsModalProps {
   bookmarkCount: number;
   onNavigate: (tab: ViewTab) => void;
   onTestAzan: (prayerName?: PrayerName) => void;
+  onOpenLanguagePicker?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -65,7 +68,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   bookmarkCount,
   onNavigate,
   onTestAzan,
+  onOpenLanguagePicker,
 }) => {
+  const { language, t } = useLanguage();
   const [notifFeedback, setNotifFeedback] = useState<string | null>(null);
   const [permissionState, setPermissionState] = useState(() => getNotificationPermission());
 
@@ -118,7 +123,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const granted = await ensurePermission();
     if (!granted) return;
     const sent = await sendNoorNotification({
-      title: 'Noor — Daily Dua Reminder',
+      title: 'Deen Islam World Hub — Daily Dua Reminder',
       body: 'Bismillah: "O Allah, I ask You for beneficial knowledge, good provision, and accepted deeds."',
       tag: 'noor-test-reminder',
       url: '/?tab=duas',
@@ -209,7 +214,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="sticky top-0 z-10 flex items-center justify-between px-5 sm:px-7 py-4 bg-[#F6F7F5]/95 dark:bg-[#0D1412]/95 backdrop-blur-md border-b border-black/[0.08] dark:border-white/[0.1]">
           <div>
             <p className="text-[11px] font-medium text-[#0F5149] dark:text-[#74B8AB]">
-              Noor Preferences
+              Deen Islam World Hub Preferences
             </p>
             <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
               Settings
@@ -227,7 +232,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         <div className="p-5 sm:p-7 space-y-6">
           {/* Quick Links & Theme */}
-          <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {onOpenLanguagePicker && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenLanguagePicker();
+                }}
+                className="p-4 rounded-2xl bg-white dark:bg-[#141E1B] border border-black/[0.08] dark:border-white/[0.1] flex items-center justify-between gap-2 text-left hover:border-[#0F5149]/50 transition-colors cursor-pointer"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+                    {t.language}
+                  </p>
+                  <p className="text-[11px] text-[#56635F] dark:text-[#98A6A1] truncate">
+                    {language.flag} {language.nativeName}
+                  </p>
+                </div>
+                <Globe className="w-4 h-4 text-[#0F5149] dark:text-[#74B8AB] shrink-0" />
+              </button>
+            )}
             <button
               type="button"
               onClick={onToggleTheme}

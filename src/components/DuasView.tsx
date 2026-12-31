@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Bookmark, Check, Copy, MessageCircle, Search } from 'lucide-react';
+import { Bookmark, Check, Copy, Globe, Loader2, MessageCircle, Search } from 'lucide-react';
 import { CURATED_DUAS, DUA_CATEGORIES } from '../data/islamicData';
+import { translateRemoteText, useLanguage } from '../lib/i18n';
 import { BookmarkItem, CompanionMode, DuaItem } from '../types';
 
 interface GeneratedDua {
@@ -23,15 +24,43 @@ export const DuasView: React.FC<DuasViewProps> = ({
   onToggleBookmark,
   onAskAi,
 }) => {
+  const { language, t, isRtl } = useLanguage();
   const [category, setCategory] = useState<'All' | DuaItem['category']>('All');
   const [query, setQuery] = useState('');
   const [showTranslit, setShowTranslit] = useState(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [translatedMap, setTranslatedMap] = useState<Record<string, string>>({});
+  const [translatingId, setTranslatingId] = useState<string | null>(null);
+  const [translateError, setTranslateError] = useState<string | null>(null);
 
   const [situation, setSituation] = useState('');
   const [aiDua, setAiDua] = useState<GeneratedDua | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+
+  const handleTranslateDua = async (dua: DuaItem) => {
+    const key = `${dua.id}::${language.code}`;
+    if (translatedMap[key]) {
+      setTranslatedMap((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      return;
+    }
+    setTranslatingId(dua.id);
+    setTranslateError(null);
+    try {
+      const translated = await translateRemoteText(dua.translation, language.name);
+      setTranslatedMap((prev) => ({ ...prev, [key]: translated }));
+    } catch (err) {
+      setTranslateError(
+        err instanceof Error ? err.message : 'Unable to translate right now.'
+      );
+    } finally {
+      setTranslatingId(null);
+    }
+  };
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -67,7 +96,7 @@ export const DuasView: React.FC<DuasViewProps> = ({
       const res = await fetch('/api/dua', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ situation: trimmed }),
+        body: JSON.stringify({ situation: trimmed, preferredLanguage: language.name }),
       });
       const data = (await res.json()) as GeneratedDua & { error?: string };
       if (!res.ok) {
@@ -87,35 +116,41 @@ export const DuasView: React.FC<DuasViewProps> = ({
     <div className="animate-fade-in space-y-8">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-black/[0.08] dark:border-white/[0.1] pb-6">
-        <div className="max-w-2xl">
+        <div className="max-w-2xl" dir={isRtl ? 'rtl' : 'ltr'}>
           <p className="text-xs font-medium text-[#0F5149] dark:text-[#74B8AB] mb-2">
-            Duas & Daily Remembrance
+            {t.duasEyebrow}
           </p>
           <h1 className="font-display text-3xl sm:text-5xl font-semibold tracking-tight text-[#17211E] dark:text-[#ECF0EE]">
-            Written supplications for every moment
+            {t.duasHeading}
           </h1>
           <p className="mt-2 text-[15px] text-[#56635F] dark:text-[#98A6A1]">
-            Browse prophetic and Quranic duas, or describe what is on your heart to receive a tailored written prayer.
+            {t.duasSubtitle}
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => setShowTranslit((v) => !v)}
-          className="min-h-[40px] px-4 py-2 rounded-lg border border-black/10 dark:border-white/15 text-xs font-medium text-[#17211E] dark:text-[#ECF0EE] bg-white dark:bg-[#141E1B] self-start md:self-auto whitespace-nowrap shrink-0"
+          className="min-h-[40px] px-4 py-2 rounded-lg border border-black/10 dark:border-white/15 text-xs font-medium text-[#17211E] dark:text-[#ECF0EE] bg-white dark:bg-[#141E1B] self-start md:self-auto whitespace-nowrap shrink-0 cursor-pointer"
         >
-          Transliteration {showTranslit ? 'On' : 'Off'}
+          {t.transliteration} {showTranslit ? 'On' : 'Off'}
         </button>
       </div>
 
+      {translateError && (
+        <div className="p-3 rounded-xl bg-[#FEF2F2] dark:bg-[#451A1A]/40 border border-[#FECACA] dark:border-[#991B1B]/50 text-xs text-[#991B1B] dark:text-[#FCA5A5]">
+          {translateError}
+        </div>
+      )}
+
       {/* AI Personal Dua Finder */}
       <section className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] p-6 sm:p-8 space-y-5">
-        <div className="space-y-1">
+        <div className="space-y-1" dir={isRtl ? 'rtl' : 'ltr'}>
           <h2 className="font-display text-2xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
-            Personal Dua Finder
+            {t.duasFinderTitle}
           </h2>
           <p className="text-sm text-[#56635F] dark:text-[#98A6A1]">
-            Describe what you are feeling or facing, and Noor will prepare a written dua with Arabic, transliteration, and meaning.
+            Describe what you are feeling or facing, and Deen Islam World Hub will prepare a written dua with Arabic, transliteration, and meaning.
           </p>
         </div>
 
@@ -124,15 +159,15 @@ export const DuasView: React.FC<DuasViewProps> = ({
             type="text"
             value={situation}
             onChange={(e) => setSituation(e.target.value)}
-            placeholder="e.g., Nervous before starting a new job, gratitude for family, seeking peace at night"
+            placeholder={t.duasFinderPlaceholder}
             className="flex-1 min-h-[46px] px-4 rounded-xl bg-[#F6F7F5] dark:bg-[#0D1412] border border-black/10 dark:border-white/15 text-sm text-[#17211E] dark:text-[#ECF0EE] placeholder:text-[#56635F]/75 dark:placeholder:text-[#98A6A1]/70 focus:outline-none focus:ring-2 focus:ring-[#0F5149]/35 dark:focus:ring-[#5FA89A]/40"
           />
           <button
             type="submit"
             disabled={aiLoading || !situation.trim()}
-            className="min-h-[46px] px-6 rounded-xl bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412] text-sm font-semibold transition-colors disabled:opacity-50 whitespace-nowrap shrink-0"
+            className="min-h-[46px] px-6 rounded-xl bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412] text-sm font-semibold transition-colors disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            {aiLoading ? 'Preparing dua…' : 'Find a Dua'}
+            {aiLoading ? 'Preparing dua…' : t.duasFindBtn}
           </button>
         </form>
 
@@ -224,7 +259,7 @@ export const DuasView: React.FC<DuasViewProps> = ({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search duas by keyword or meaning…"
+            placeholder={t.duasSearchPlaceholder}
             className="w-full min-h-[42px] pl-10 pr-4 rounded-xl bg-white dark:bg-[#141E1B] border border-black/10 dark:border-white/15 text-sm text-[#17211E] dark:text-[#ECF0EE] placeholder:text-[#56635F]/75 focus:outline-none focus:ring-2 focus:ring-[#0F5149]/30 dark:focus:ring-[#5FA89A]/35"
           />
         </div>
@@ -319,6 +354,25 @@ export const DuasView: React.FC<DuasViewProps> = ({
                         }`}
                       />
                     </button>
+                    {language.code !== 'en' && (
+                      <button
+                        type="button"
+                        onClick={() => void handleTranslateDua(dua)}
+                        disabled={translatingId === dua.id}
+                        className="min-h-[40px] px-2.5 flex items-center gap-1.5 rounded-lg text-xs font-medium text-[#0F5149] dark:text-[#74B8AB] hover:bg-[#E7F0EE] dark:hover:bg-[#5FA89A]/15 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                      >
+                        {translatingId === dua.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Globe className="w-3.5 h-3.5" />
+                        )}
+                        {translatingId === dua.id
+                          ? t.translating
+                          : translatedMap[`${dua.id}::${language.code}`]
+                            ? t.showOriginal
+                            : t.translate}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() =>
@@ -327,10 +381,10 @@ export const DuasView: React.FC<DuasViewProps> = ({
                           'dua'
                         )
                       }
-                      className="min-h-[40px] px-3 flex items-center gap-1.5 rounded-lg text-xs font-medium text-[#0F5149] dark:text-[#74B8AB] hover:bg-[#E7F0EE] dark:hover:bg-[#5FA89A]/15 whitespace-nowrap shrink-0"
+                      className="min-h-[40px] px-3 flex items-center gap-1.5 rounded-lg text-xs font-medium text-[#0F5149] dark:text-[#74B8AB] hover:bg-[#E7F0EE] dark:hover:bg-[#5FA89A]/15 whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <MessageCircle className="w-3.5 h-3.5" />
-                      Explain
+                      {t.explain}
                     </button>
                   </div>
                 </div>
@@ -348,8 +402,11 @@ export const DuasView: React.FC<DuasViewProps> = ({
                   </p>
                 )}
 
-                <p className="text-[15px] text-[#32403C] dark:text-[#CFD7D4] leading-relaxed max-w-3xl">
-                  {dua.translation}
+                <p
+                  dir={translatedMap[`${dua.id}::${language.code}`] && isRtl ? 'rtl' : 'ltr'}
+                  className="text-[15px] text-[#32403C] dark:text-[#CFD7D4] leading-relaxed max-w-3xl"
+                >
+                  {translatedMap[`${dua.id}::${language.code}`] || dua.translation}
                 </p>
               </article>
             );

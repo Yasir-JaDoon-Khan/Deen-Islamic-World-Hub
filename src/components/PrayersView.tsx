@@ -32,10 +32,15 @@ import { UrduNaatView } from './UrduNaatView';
 type PrayersSubTab = 'steps' | 'daily' | 'surahs' | 'special' | 'quran' | 'naat';
 type ArabicSize = 'sm' | 'md' | 'lg';
 
+const PRAYER_ORDER: PrayerName[] = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+
 interface PrayersViewProps {
   prayerTimes: PrayerTimesResult;
   completedPrayers: Record<PrayerName, boolean>;
+  prayerLog: Record<string, Record<PrayerName, boolean>>;
+  todayKey: string;
   onTogglePrayer: (name: PrayerName) => void;
+  onSetAllPrayers: (done: boolean) => void;
   bookmarks: BookmarkItem[];
   onToggleBookmark: (item: Omit<BookmarkItem, 'savedAt'>) => void;
   onAskAi: (prompt: string, mode: CompanionMode) => void;
@@ -44,11 +49,29 @@ interface PrayersViewProps {
 export const PrayersView: React.FC<PrayersViewProps> = ({
   prayerTimes,
   completedPrayers,
+  prayerLog,
+  todayKey,
   onTogglePrayer,
+  onSetAllPrayers,
   bookmarks,
   onToggleBookmark,
   onAskAi,
 }) => {
+  const completedCount = PRAYER_ORDER.filter((p) => completedPrayers[p]).length;
+  const allDone = completedCount === 5;
+  const progressPct = Math.round((completedCount / 5) * 100);
+
+  const last7Days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (6 - i));
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+      d.getDate()
+    ).padStart(2, '0')}`;
+    const entry = prayerLog[key];
+    const count = entry ? PRAYER_ORDER.filter((p) => entry[p]).length : 0;
+    const label = d.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 2);
+    return { key, label, count, isToday: key === todayKey };
+  });
   const [subTab, setSubTab] = useState<PrayersSubTab>('steps');
   const [showTranslit, setShowTranslit] = useState(true);
   const [showTranslation, setShowTranslation] = useState(true);
@@ -157,6 +180,94 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Today's 5 Prayer Progress & Mark All Done */}
+      <section className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium text-[#0F5149] dark:text-[#74B8AB]">
+              Today’s Progress · Saved Automatically
+            </p>
+            <h2 className="text-lg font-semibold text-[#17211E] dark:text-[#ECF0EE] tabular-nums">
+              {completedCount} of 5 prayers completed ({progressPct}%)
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => onSetAllPrayers(!allDone)}
+            className={`active-press min-h-[38px] px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              allDone
+                ? 'bg-[#EFF2F0] dark:bg-[#1B2724] text-[#32403C] dark:text-[#CFD7D4] border border-black/10 dark:border-white/15'
+                : 'bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412]'
+            }`}
+          >
+            <CheckCircle2 className="w-4 h-4" />
+            {allDone ? 'Clear all 5' : 'Mark all 5 done'}
+          </button>
+        </div>
+
+        {/* Progress Bar */}
+        <div
+          className="h-2.5 w-full rounded-full bg-[#EFF2F0] dark:bg-[#1B2724] overflow-hidden"
+          role="progressbar"
+          aria-valuenow={completedCount}
+          aria-valuemin={0}
+          aria-valuemax={5}
+          aria-label="Daily prayer progress"
+        >
+          <div
+            className="h-full rounded-full bg-[#0F5149] dark:bg-[#5FA89A] transition-all duration-300"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+
+        {/* Quick 5 toggles + 7-day history */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pt-1">
+          <div className="flex flex-wrap gap-2">
+            {PRAYER_ORDER.map((name) => {
+              const done = !!completedPrayers[name];
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => onTogglePrayer(name)}
+                  className={`active-press min-h-[34px] px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
+                    done
+                      ? 'bg-[#E7F0EE] dark:bg-[#5FA89A]/20 text-[#0F5149] dark:text-[#74B8AB] border-[#0F5149]/30 dark:border-[#5FA89A]/40'
+                      : 'bg-[#F6F7F5] dark:bg-[#0D1412] text-[#56635F] dark:text-[#98A6A1] border-black/10 dark:border-white/15'
+                  }`}
+                >
+                  {done ? <Check className="w-3.5 h-3.5" /> : <Circle className="w-3 h-3" />}
+                  {name}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-[11px] font-medium text-[#56635F] dark:text-[#98A6A1]">
+              Last 7 days:
+            </span>
+            <div className="flex items-center gap-1.5">
+              {last7Days.map((day) => (
+                <div
+                  key={day.key}
+                  title={`${day.label}: ${day.count}/5 prayers`}
+                  className={`w-7 h-7 rounded-lg flex flex-col items-center justify-center text-[9px] font-medium border ${
+                    day.count === 5
+                      ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412] border-transparent'
+                      : day.count > 0
+                        ? 'bg-[#E7F0EE] dark:bg-[#5FA89A]/20 text-[#0F5149] dark:text-[#74B8AB] border-[#0F5149]/25'
+                        : 'bg-[#F6F7F5] dark:bg-[#0D1412] text-[#56635F] dark:text-[#98A6A1] border-black/10 dark:border-white/10'
+                  } ${day.isToday ? 'ring-1 ring-[#0F5149] dark:ring-[#74B8AB]' : ''}`}
+                >
+                  <span>{day.label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* Sub-navigation Tabs */}
       <div className="flex items-center gap-1 p-1 bg-[#EFF2F0] dark:bg-[#1B2724] rounded-xl overflow-x-auto max-w-full w-fit">

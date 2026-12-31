@@ -58,7 +58,9 @@ import { AskAiView } from './components/AskAiView';
 import { BayanatView } from './components/BayanatView';
 import { AzanAlertModal } from './components/AzanAlertModal';
 import { SettingsModal } from './components/SettingsModal';
+import { LanguageModal } from './components/LanguageModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { useLanguage } from './lib/i18n';
 
 const PRAYER_ORDER: PrayerName[] = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 const VALID_TABS: ViewTab[] = [
@@ -141,10 +143,12 @@ export default function App() {
     isTest?: boolean;
   } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [languageOpen, setLanguageOpen] = useState(false);
+  const { language, t } = useLanguage();
 
   const triggeredKeysRef = useRef<Set<string>>(new Set());
 
-  // Sync theme
+  // Sync theme + native browser status bar color
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') {
@@ -152,6 +156,12 @@ export default function App() {
     } else {
       root.classList.remove('dark');
     }
+    const themeColor = theme === 'dark' ? '#0D1412' : '#F6F7F5';
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+      if (!meta.getAttribute('media')) {
+        meta.setAttribute('content', themeColor);
+      }
+    });
     saveTheme(theme);
   }, [theme]);
 
@@ -241,7 +251,7 @@ export default function App() {
             if (reminderPrefs.prayerNotifications || azanPrefs.enabled) {
               void sendNoorNotification({
                 title: `Time for ${name} Prayer`,
-                body: `${name} (${formatTime(prayerDate)}) has arrived. Tap to open Noor.`,
+                body: `${name} (${formatTime(prayerDate)}) has arrived. Tap to open Deen Islam World Hub.`,
                 tag: `noor-prayer-${dayKey}-${name}`,
                 url: '/?tab=prayers',
               });
@@ -320,6 +330,19 @@ export default function App() {
     });
   };
 
+  const handleSetAllPrayers = (done: boolean) => {
+    setPrayerLog((prev) => ({
+      ...prev,
+      [todayKey]: {
+        Fajr: done,
+        Dhuhr: done,
+        Asr: done,
+        Maghrib: done,
+        Isha: done,
+      },
+    }));
+  };
+
   const handleToggleBookmark = (item: Omit<BookmarkItem, 'savedAt'>) => {
     setBookmarks((prev) => {
       if (prev.some((b) => b.id === item.id)) {
@@ -334,6 +357,13 @@ export default function App() {
   };
 
   const handleNavigate = (tab: ViewTab) => {
+    if (tab !== activeTab && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try {
+        navigator.vibrate(8);
+      } catch {
+        // ignore if haptics blocked
+      }
+    }
     setActiveTab(tab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -363,20 +393,20 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F6F7F5] dark:bg-[#0D1412] text-[#17211E] dark:text-[#ECF0EE] transition-colors">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-30 h-14 sm:h-16 bg-[#F6F7F5]/92 dark:bg-[#0D1412]/92 backdrop-blur-md border-b border-black/[0.08] dark:border-white/[0.1]">
-        <div className="max-w-7xl mx-auto h-full px-4 sm:px-8 flex items-center justify-between gap-6">
+    <div className="min-h-[100dvh] flex flex-col bg-[#F6F7F5] dark:bg-[#0D1412] text-[#17211E] dark:text-[#ECF0EE] transition-colors">
+      {/* Top App Bar */}
+      <header className="sticky top-0 z-30 pt-safe bg-[#F6F7F5]/95 dark:bg-[#0D1412]/95 backdrop-blur-lg border-b border-black/[0.08] dark:border-white/[0.1]">
+        <div className="max-w-7xl mx-auto h-14 sm:h-16 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-3 sm:gap-4 lg:gap-6">
           <button
             type="button"
             onClick={() => handleNavigate('today')}
-            className="font-display text-3xl font-semibold tracking-tight text-[#0F5149] dark:text-[#74B8AB] whitespace-nowrap shrink-0 cursor-pointer"
+            className="active-press font-display text-xl sm:text-2xl lg:text-[26px] font-semibold tracking-tight leading-none text-[#0F5149] dark:text-[#74B8AB] whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Noor
+            Deen Islam World Hub
           </button>
 
           <nav
-            className="hidden md:flex items-center gap-6"
+            className="hidden md:flex items-center gap-3 lg:gap-5 xl:gap-6"
             aria-label="Primary navigation"
           >
             {DESKTOP_NAV.map((item) => {
@@ -386,32 +416,45 @@ export default function App() {
                   key={item.id}
                   type="button"
                   onClick={() => handleNavigate(item.id)}
-                  className={`text-sm font-medium whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
+                  className={`active-press text-sm font-medium whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
                     active
                       ? 'text-[#0F5149] dark:text-[#74B8AB] border-[#0F5149] dark:border-[#74B8AB]'
                       : 'text-[#56635F] dark:text-[#98A6A1] border-transparent hover:text-[#17211E] dark:hover:text-[#ECF0EE]'
                   }`}
                 >
-                  {item.label}
+                  {t.nav[item.id] || item.label}
                 </button>
               );
             })}
           </nav>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setLanguageOpen(true)}
+              aria-label={`${t.language}: ${language.name}`}
+              title={`${t.language}: ${language.nativeName}`}
+              className="active-press min-h-[38px] px-2.5 rounded-xl border border-black/10 dark:border-white/15 bg-white dark:bg-[#141E1B] text-[#0F5149] dark:text-[#74B8AB] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+            >
+              <Globe className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline uppercase">{language.code}</span>
+            </button>
             <button
               type="button"
               onClick={() => handleNavigate('ask')}
-              className="min-h-[38px] px-3.5 sm:px-4 py-2 rounded-lg bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412] text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="active-press min-h-[38px] px-3.5 sm:px-4 py-2 rounded-xl bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412] text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 shadow-xs transition-colors cursor-pointer"
             >
-              Ask AI
+              {t.askAi}
             </button>
           </div>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-8 pt-6 sm:pt-10 pb-24 md:pb-16">
+      {/* Main Content with smooth native-style view transition */}
+      <main
+        key={activeTab}
+        className="animate-app-view flex-1 w-full max-w-7xl mx-auto px-4 sm:px-8 pt-6 sm:pt-10 pb-28 md:pb-16"
+      >
         {activeTab === 'today' && (
           <TodayView
             now={now}
@@ -420,6 +463,7 @@ export default function App() {
             prayerTimes={prayerTimes}
             completedPrayers={completedPrayers}
             onTogglePrayer={handleTogglePrayer}
+            onSetAllPrayers={handleSetAllPrayers}
             dailyVerse={dailyVerse}
             bookmarks={bookmarks}
             onToggleBookmark={handleToggleBookmark}
@@ -434,7 +478,10 @@ export default function App() {
           <PrayersView
             prayerTimes={prayerTimes}
             completedPrayers={completedPrayers}
+            prayerLog={prayerLog}
+            todayKey={todayKey}
             onTogglePrayer={handleTogglePrayer}
+            onSetAllPrayers={handleSetAllPrayers}
             bookmarks={bookmarks}
             onToggleBookmark={handleToggleBookmark}
             onAskAi={handleAskAi}
@@ -506,7 +553,7 @@ export default function App() {
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4 text-xs text-[#56635F] dark:text-[#98A6A1]">
           <div className="flex items-center gap-4">
             <span className="font-display text-lg font-semibold text-[#0F5149] dark:text-[#74B8AB]">
-              Noor
+              Deen Islam World Hub
             </span>
             <span>Daily AI Muslim Companion · Quran, Prayer Times, Azan &amp; Duas</span>
           </div>
@@ -527,11 +574,19 @@ export default function App() {
             </button>
             <button
               type="button"
+              onClick={() => setLanguageOpen(true)}
+              className="hover:text-[#17211E] dark:hover:text-[#ECF0EE] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Globe className="w-3.5 h-3.5" />
+              {language.nativeName}
+            </button>
+            <button
+              type="button"
               onClick={() => setSettingsOpen(true)}
               className="hover:text-[#17211E] dark:hover:text-[#ECF0EE] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Settings className="w-3.5 h-3.5" />
-              Settings
+              {t.settings}
             </button>
             <button
               type="button"
@@ -543,38 +598,51 @@ export default function App() {
               ) : (
                 <Sun className="w-3.5 h-3.5" />
               )}
-              {theme === 'light' ? 'Dark mode' : 'Light mode'}
+              {theme === 'light' ? t.darkMode : t.lightMode}
             </button>
           </div>
         </div>
       </footer>
 
-      {/* Mobile Bottom Tab Bar — Bayanat right after Tasbih */}
+      {/* Mobile Bottom Tab Bar — native-style active pill & safe-area inset */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/95 dark:bg-[#141E1B]/95 backdrop-blur-md border-t border-black/[0.08] dark:border-white/[0.1] grid grid-cols-7 px-0.5"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 pb-safe bg-white/95 dark:bg-[#141E1B]/95 backdrop-blur-lg border-t border-black/[0.08] dark:border-white/[0.1] shadow-[0_-4px_20px_rgba(0,0,0,0.04)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.35)]"
       >
-        {MOBILE_NAV.map((tab) => {
-          const Icon = tab.icon;
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => handleNavigate(tab.id)}
-              className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-0.5 transition-colors cursor-pointer ${
-                active
-                  ? 'text-[#0F5149] dark:text-[#74B8AB]'
-                  : 'text-[#56635F] dark:text-[#98A6A1]'
-              }`}
-            >
-              <Icon className="w-[18px] h-[18px] shrink-0" />
-              <span className="text-[10px] font-medium leading-tight whitespace-nowrap">
-                {tab.label}
-              </span>
-            </button>
-          );
-        })}
+        <div className="h-16 grid grid-cols-7 px-0.5">
+          {MOBILE_NAV.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => handleNavigate(tab.id)}
+                aria-current={active ? 'page' : undefined}
+                className={`active-press relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-0.5 transition-colors cursor-pointer ${
+                  active
+                    ? 'text-[#0F5149] dark:text-[#74B8AB]'
+                    : 'text-[#56635F] dark:text-[#98A6A1]'
+                }`}
+              >
+                <span
+                  className={`flex items-center justify-center w-10 h-6 rounded-full transition-colors ${
+                    active ? 'bg-[#E7F0EE] dark:bg-[#5FA89A]/20' : 'bg-transparent'
+                  }`}
+                >
+                  <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={active ? 2.25 : 1.85} />
+                </span>
+                <span
+                  className={`text-[10px] leading-tight whitespace-nowrap ${
+                    active ? 'font-semibold' : 'font-medium'
+                  }`}
+                >
+                  {t.nav[tab.id] || tab.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </nav>
 
       {/* Live Azan Alert Modal when prayer time completes */}
@@ -607,7 +675,11 @@ export default function App() {
         bookmarkCount={bookmarks.length}
         onNavigate={handleNavigate}
         onTestAzan={handleTestAzan}
+        onOpenLanguagePicker={() => setLanguageOpen(true)}
       />
+
+      {/* World Languages Modal */}
+      <LanguageModal open={languageOpen} onClose={() => setLanguageOpen(false)} />
     </div>
   );
 }

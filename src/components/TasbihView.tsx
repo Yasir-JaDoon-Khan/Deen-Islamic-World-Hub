@@ -24,13 +24,21 @@ interface TasbihViewProps {
   setTasbih: React.Dispatch<React.SetStateAction<TasbihState>>;
 }
 
+let tasbihAudioCtx: AudioContext | null = null;
+
 function playSoftClick() {
   try {
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
-    const ctx = new AudioCtx();
+    if (!tasbihAudioCtx) {
+      tasbihAudioCtx = new AudioCtx();
+    }
+    const ctx = tasbihAudioCtx;
+    if (ctx.state === 'suspended') {
+      void ctx.resume();
+    }
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';

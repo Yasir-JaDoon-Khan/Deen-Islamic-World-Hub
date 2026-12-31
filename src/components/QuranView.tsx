@@ -83,13 +83,37 @@ export const QuranView: React.FC<QuranViewProps> = ({
   const [showTranslation, setShowTranslation] = useState(true);
   const [arabicSize, setArabicSize] = useState<'sm' | 'md' | 'lg'>('md');
 
+  const [lastReadNumber, setLastReadNumber] = useState<number | null>(() => {
+    try {
+      const saved = Number(window.localStorage.getItem('noor_quran_last_read_v1'));
+      return Number.isInteger(saved) && saved >= 1 && saved <= 114 ? saved : null;
+    } catch {
+      return null;
+    }
+  });
+  const [isSurahCached, setIsSurahCached] = useState(false);
+
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const selectedReciterMeta = RECITERS.find((r) => r.id === reciter) ?? RECITERS[0];
 
   useEffect(() => {
     let active = true;
-    setListLoading(true);
     setListError(null);
+
+    // Load cached Surah directory immediately for instant & offline browsing
+    try {
+      const cachedRaw = window.localStorage.getItem('noor_quran_dir_v1');
+      if (cachedRaw) {
+        const parsed = JSON.parse(cachedRaw) as SurahMeta[];
+        if (Array.isArray(parsed) && parsed.length === 114) {
+          setSurahs(parsed);
+          setListLoading(false);
+        }
+      }
+    } catch {
+      // ignore corrupted cache
+    }
+
     fetch('https://api.alquran.cloud/v1/surah')
       .then((res) => {
         if (!res.ok) throw new Error('Unable to load the list of Surahs.');
@@ -99,10 +123,20 @@ export const QuranView: React.FC<QuranViewProps> = ({
         if (!active) return;
         if (!Array.isArray(json.data)) throw new Error('Unexpected Quran directory response.');
         setSurahs(json.data);
+        try {
+          window.localStorage.setItem('noor_quran_dir_v1', JSON.stringify(json.data));
+        } catch {
+          // ignore quota error
+        }
       })
       .catch((err) => {
         if (!active) return;
-        setListError(err instanceof Error ? err.message : 'Unable to load Quran Surahs.');
+        setSurahs((prev) => {
+          if (prev.length === 0) {
+            setListError(err instanceof Error ? err.message : 'Unable to load Quran Surahs.');
+          }
+          return prev;
+        });
       })
       .finally(() => {
         if (active) setListLoading(false);
@@ -115,12 +149,41 @@ export const QuranView: React.FC<QuranViewProps> = ({
   useEffect(() => {
     if (selectedNumber === null) {
       setDetail(null);
+      setIsSurahCached(false);
       return;
     }
 
+    setLastReadNumber(selectedNumber);
+    try {
+      window.localStorage.setItem('noor_quran_last_read_v1', String(selectedNumber));
+    } catch {
+      // ignore
+    }
+
     let active = true;
-    setDetailLoading(true);
     setDetailError(null);
+
+    const cacheKey = `noor_quran_surah_v1_${selectedNumber}`;
+    let loadedFromCache = false;
+    try {
+      const cachedRaw = window.localStorage.getItem(cacheKey);
+      if (cachedRaw) {
+        const cachedDetail = JSON.parse(cachedRaw) as SurahDetail;
+        if (cachedDetail?.meta && Array.isArray(cachedDetail.ayahs) && cachedDetail.ayahs.length > 0) {
+          setDetail(cachedDetail);
+          setIsSurahCached(true);
+          setDetailLoading(false);
+          loadedFromCache = true;
+        }
+      }
+    } catch {
+      // ignore corrupted cache
+    }
+
+    if (!loadedFromCache) {
+      setDetailLoading(true);
+      setIsSurahCached(false);
+    }
 
     fetch(
       `https://api.alquran.cloud/v1/surah/${selectedNumber}/editions/quran-uthmani,en.sahih,en.transliteration`
@@ -157,7 +220,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
             transliteration: translitEd?.ayahs[idx]?.text ?? '',
           }));
 
-          setDetail({
+          const nextDetail: SurahDetail = {
             meta: {
               number: arabicEd.number,
               name: arabicEd.name,
@@ -167,12 +230,40 @@ export const QuranView: React.FC<QuranViewProps> = ({
               revelationType: arabicEd.revelationType,
             },
             ayahs,
-          });
+          };
+
+          setDetail(nextDetail);
+          setIsSurahCached(true);
+
+          try {
+            window.localStorage.setItem(cacheKey, JSON.stringify(nextDetail));
+            const indexRaw = window.localStorage.getItem('noor_quran_surah_idx_v1');
+            const indexList = indexRaw ? (JSON.parse(indexRaw) as number[]) : [];
+            const updatedIndex = [
+              selectedNumber,
+              ...indexList.filter((n) => n !== selectedNumber),
+            ];
+            while (updatedIndex.length > 10) {
+              const evicted = updatedIndex.pop();
+              if (typeof evicted === 'number') {
+                window.localStorage.removeItem(`noor_quran_surah_v1_${evicted}`);
+              }
+            }
+            window.localStorage.setItem('noor_quran_surah_idx_v1', JSON.stringify(updatedIndex));
+          } catch {
+            // ignore quota errors gracefully
+          }
         }
       )
       .catch((err) => {
         if (!active) return;
-        setDetailError(err instanceof Error ? err.message : 'Unable to load Surah text.');
+        if (!loadedFromCache) {
+          setDetailError(
+            err instanceof Error
+              ? err.message
+              : 'Unable to load Surah text while offline. Open it once online to save it.'
+          );
+        }
       })
       .finally(() => {
         if (active) setDetailLoading(false);
@@ -379,6 +470,7 @@ export const QuranView: React.FC<QuranViewProps> = ({
               {meta && (
                 <p className="text-xs text-[#56635F] dark:text-[#98A6A1] mb-1">
                   Surah {meta.number} · {meta.englishNameTranslation} · {meta.numberOfAyahs} verses · {meta.revelationType}
+                  {isSurahCached ? ' · Saved offline' : ''}
                 </p>
               )}
               <div className="flex flex-wrap items-baseline gap-3">
@@ -629,6 +721,35 @@ export const QuranView: React.FC<QuranViewProps> = ({
         </p>
       </div>
 
+      {/* Continue Reading Banner */}
+      {lastReadNumber !== null && (() => {
+        const lastMeta = surahs.find((s) => s.number === lastReadNumber);
+        return (
+          <div className="rounded-2xl bg-[#E7F0EE] dark:bg-[#142622] border border-[#0F5149]/20 dark:border-[#5FA89A]/30 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold text-[#0F5149] dark:text-[#74B8AB]">
+                Continue Reading
+              </p>
+              <p className="text-sm font-semibold text-[#17211E] dark:text-[#ECF0EE] truncate">
+                {lastMeta
+                  ? `Surah ${lastMeta.number} · ${lastMeta.englishName} (${lastMeta.englishNameTranslation})`
+                  : `Surah ${lastReadNumber}`}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedNumber(lastReadNumber);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="active-press min-h-[38px] px-4 rounded-xl bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412] text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+            >
+              Open Surah
+            </button>
+          </div>
+        );
+      })()}
+
       {/* World's Most Beautiful Tilawat Reciter Selector */}
       <div className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] p-4 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -839,11 +960,22 @@ export const QuranView: React.FC<QuranViewProps> = ({
 
                 <div className="flex items-center gap-2 shrink-0">
                   <span
-                    className="font-arabic text-xl text-[#967232] dark:text-[#C9A45C] shrink-0"
+                    className="hidden sm:inline font-arabic text-xl text-[#967232] dark:text-[#C9A45C] shrink-0"
                     dir="rtl"
                   >
                     {s.name.replace(/^سُورَةُ\s*/u, '')}
                   </span>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedNumber(s.number);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="active-press min-h-[34px] px-2.5 rounded-lg border border-black/10 dark:border-white/15 bg-[#F6F7F5] dark:bg-[#1B2724] text-xs font-medium text-[#17211E] dark:text-[#ECF0EE] hover:border-[#0F5149]/50 cursor-pointer shrink-0"
+                  >
+                    Read
+                  </button>
 
                   <button
                     type="button"

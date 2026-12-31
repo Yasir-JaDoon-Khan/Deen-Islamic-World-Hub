@@ -155,16 +155,25 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
 
   useEffect(() => {
     if (!compassActive) return;
-    const onOrientation = (event: DeviceOrientationEvent) => {
+    let receivedAbsolute = false;
+    const handleOrientation = (event: DeviceOrientationEvent, isAbsolute: boolean) => {
+      if (!isAbsolute && receivedAbsolute) return;
+      if (isAbsolute) receivedAbsolute = true;
       const webkitHeading = (event as DeviceOrientationEvent & { webkitCompassHeading?: number }).webkitCompassHeading;
-      if (typeof webkitHeading === 'number') {
+      if (typeof webkitHeading === 'number' && Number.isFinite(webkitHeading)) {
         setHeading(webkitHeading);
-      } else if (typeof event.alpha === 'number') {
+      } else if (typeof event.alpha === 'number' && Number.isFinite(event.alpha)) {
         setHeading((360 - event.alpha) % 360);
       }
     };
-    window.addEventListener('deviceorientation', onOrientation);
-    return () => window.removeEventListener('deviceorientation', onOrientation);
+    const onAbs = (e: Event) => handleOrientation(e as DeviceOrientationEvent, true);
+    const onRel = (e: DeviceOrientationEvent) => handleOrientation(e, false);
+    window.addEventListener('deviceorientationabsolute', onAbs);
+    window.addEventListener('deviceorientation', onRel);
+    return () => {
+      window.removeEventListener('deviceorientationabsolute', onAbs);
+      window.removeEventListener('deviceorientation', onRel);
+    };
   }, [compassActive]);
 
   const handleToggleCompass = async () => {
@@ -194,6 +203,9 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
 
   const dialRotation = heading !== null ? -heading : 0;
   const needleRotation = qiblaBearing + dialRotation;
+  const deltaToQibla =
+    heading !== null ? Math.abs((((qiblaBearing - heading) + 540) % 360) - 180) : null;
+  const isAligned = deltaToQibla !== null && deltaToQibla <= 6;
 
   return (
     <div className="animate-fade-in space-y-8">
@@ -269,13 +281,26 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
             </svg>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <p className="font-mono-num text-3xl font-medium text-[#17211E] dark:text-[#ECF0EE] tabular-nums">
               {qiblaBearing.toFixed(1)}° {cardinal}
             </p>
             <p className="text-xs text-[#56635F] dark:text-[#98A6A1] tabular-nums">
               {distanceKm.toLocaleString()} km to Masjid al-Haram, Makkah
             </p>
+            {compassActive && deltaToQibla !== null && (
+              <p
+                className={`text-xs font-semibold ${
+                  isAligned
+                    ? 'text-[#0F5149] dark:text-[#74B8AB]'
+                    : 'text-[#967232] dark:text-[#E2C27E]'
+                }`}
+              >
+                {isAligned
+                  ? 'Aligned with Qibla'
+                  : `Turn ${Math.round(deltaToQibla)}° toward the green Kaaba needle`}
+              </p>
+            )}
           </div>
 
           <button

@@ -47,7 +47,7 @@ export const PWAInstallButton: React.FC = () => {
           className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Install Noor on iPhone or iPad"
+          aria-label="Install Deen Islam World Hub on iPhone or iPad"
           onClick={() => setShowIOSGuide(false)}
         >
           <div
@@ -57,10 +57,10 @@ export const PWAInstallButton: React.FC = () => {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h4 className="text-base font-semibold text-[#17211E] dark:text-[#ECF0EE]">
-                  Add Noor to Home Screen
+                  Add Deen Islam World Hub to Home Screen
                 </h4>
                 <p className="text-xs text-[#56635F] dark:text-[#98A6A1] mt-0.5">
-                  Open Noor full-screen with fast offline access.
+                  Open Deen Islam World Hub full-screen with fast offline access.
                 </p>
               </div>
               <button
