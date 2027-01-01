@@ -32,6 +32,10 @@ import { UrduNaatView } from './UrduNaatView';
 
 // Verified real human Arabic recitations (transcribed & matched from Hisnul Muslim Audio)
 const VERIFIED_SALAH_HUMAN_AUDIO: Record<string, { url: string; label: string }> = {
+  takbir: {
+    url: 'https://archive.org/download/HisnulMuslimAudio_201510/n222.mp3',
+    label: 'Allahu Akbar (Human Audio)',
+  },
   sana: {
     url: 'https://archive.org/download/HisnulMuslimAudio_201510/n24.mp3',
     label: 'Sana (Human Audio)',
@@ -154,15 +158,15 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
   return (
     <div className="animate-fade-in space-y-8">
       {/* Header */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-black/[0.08] dark:border-white/[0.1] pb-6">
+      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-[#C9962F]/25 dark:border-[#E6BD58]/22 pb-6">
         <div className="max-w-2xl">
-          <p className="text-xs font-medium text-[#0F5149] dark:text-[#74B8AB] mb-2">
+          <p className="text-xs font-medium text-[#073F2C] dark:text-[#F6DC84] mb-2">
             Written Salah & Recitations
           </p>
-          <h1 className="font-display text-3xl sm:text-5xl font-semibold tracking-tight text-[#17211E] dark:text-[#ECF0EE] text-balance">
+          <h1 className="font-display text-3xl sm:text-5xl font-semibold tracking-tight text-[#0F2B21] dark:text-[#F7F1E2] text-balance">
             Every prayer, written clearly to read and learn
           </h1>
-          <p className="mt-3 text-[15px] leading-relaxed text-[#56635F] dark:text-[#98A6A1]">
+          <p className="mt-3 text-[15px] leading-relaxed text-[#526258] dark:text-[#A6B9AF]">
             Follow Salah word for word in Arabic script, pronunciation transliteration, and English meaning—from the opening Takbir to closing Salam.
           </p>
         </div>
@@ -174,8 +178,8 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
             onClick={() => setShowTranslit((v) => !v)}
             className={`min-h-[40px] px-3.5 py-2 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
               showTranslit
-                ? 'bg-[#0F5149] text-white border-[#0F5149] dark:bg-[#5FA89A] dark:text-[#0D1412] dark:border-[#5FA89A]'
-                : 'bg-white dark:bg-[#141E1B] text-[#56635F] dark:text-[#98A6A1] border-black/10 dark:border-white/15 hover:text-[#17211E] dark:hover:text-[#ECF0EE]'
+                ? 'bg-[#073F2C] text-white border-[#073F2C] dark:bg-[#E6BD58] dark:text-[#041710] dark:border-[#E6BD58]'
+                : 'bg-[#FFFDF7] dark:bg-[#09241B] text-[#526258] dark:text-[#A6B9AF] border-[#C9962F]/28 dark:border-[#E6BD58]/25 hover:text-[#0F2B21] dark:hover:text-[#F7F1E2]'
             }`}
           >
             Transliteration {showTranslit ? 'On' : 'Off'}
@@ -185,14 +189,14 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
             onClick={() => setShowTranslation((v) => !v)}
             className={`min-h-[40px] px-3.5 py-2 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
               showTranslation
-                ? 'bg-[#0F5149] text-white border-[#0F5149] dark:bg-[#5FA89A] dark:text-[#0D1412] dark:border-[#5FA89A]'
-                : 'bg-white dark:bg-[#141E1B] text-[#56635F] dark:text-[#98A6A1] border-black/10 dark:border-white/15 hover:text-[#17211E] dark:hover:text-[#ECF0EE]'
+                ? 'bg-[#073F2C] text-white border-[#073F2C] dark:bg-[#E6BD58] dark:text-[#041710] dark:border-[#E6BD58]'
+                : 'bg-[#FFFDF7] dark:bg-[#09241B] text-[#526258] dark:text-[#A6B9AF] border-[#C9962F]/28 dark:border-[#E6BD58]/25 hover:text-[#0F2B21] dark:hover:text-[#F7F1E2]'
             }`}
           >
             Meaning {showTranslation ? 'On' : 'Off'}
           </button>
           <div
-            className="flex items-center p-1 rounded-lg bg-[#EFF2F0] dark:bg-[#1B2724]"
+            className="flex items-center p-1 rounded-lg bg-[#F1E8D3] dark:bg-[#0F3125]"
             role="group"
             aria-label="Arabic text size"
           >
@@ -203,8 +207,8 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                 onClick={() => setArabicSize(size)}
                 className={`min-h-[32px] min-w-[34px] px-2.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                   arabicSize === size
-                    ? 'bg-white dark:bg-[#141E1B] text-[#17211E] dark:text-[#ECF0EE] shadow-xs'
-                    : 'text-[#56635F] dark:text-[#98A6A1] hover:text-[#17211E] dark:hover:text-[#ECF0EE]'
+                    ? 'bg-[#FFFDF7] dark:bg-[#09241B] text-[#0F2B21] dark:text-[#F7F1E2] shadow-xs'
+                    : 'text-[#526258] dark:text-[#A6B9AF] hover:text-[#0F2B21] dark:hover:text-[#F7F1E2]'
                 }`}
               >
                 {size === 'sm' ? 'A-' : size === 'md' ? 'A' : 'A+'}
@@ -215,13 +219,13 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
       </div>
 
       {/* Today's 5 Prayer Progress & Mark All Done */}
-      <section className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] p-5 space-y-4">
+      <section className="bg-[#FFFDF7] dark:bg-[#09241B] rounded-2xl border border-[#C9962F]/25 dark:border-[#E6BD58]/22 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-medium text-[#0F5149] dark:text-[#74B8AB]">
+            <p className="text-xs font-medium text-[#073F2C] dark:text-[#F6DC84]">
               Today’s Progress · Saved Automatically
             </p>
-            <h2 className="text-lg font-semibold text-[#17211E] dark:text-[#ECF0EE] tabular-nums">
+            <h2 className="text-lg font-semibold text-[#0F2B21] dark:text-[#F7F1E2] tabular-nums">
               {completedCount} of 5 prayers completed ({progressPct}%)
             </h2>
           </div>
@@ -230,8 +234,8 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
             onClick={() => onSetAllPrayers(!allDone)}
             className={`active-press min-h-[38px] px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               allDone
-                ? 'bg-[#EFF2F0] dark:bg-[#1B2724] text-[#32403C] dark:text-[#CFD7D4] border border-black/10 dark:border-white/15'
-                : 'bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412]'
+                ? 'bg-[#F1E8D3] dark:bg-[#0F3125] text-[#234135] dark:text-[#E5DEC9] border border-[#C9962F]/28 dark:border-[#E6BD58]/25'
+                : 'bg-[#073F2C] hover:bg-[#052E20] dark:bg-[#E6BD58] dark:hover:bg-[#F6DC84] text-white dark:text-[#041710]'
             }`}
           >
             <CheckCircle2 className="w-4 h-4" />
@@ -241,7 +245,7 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
 
         {/* Progress Bar */}
         <div
-          className="h-2.5 w-full rounded-full bg-[#EFF2F0] dark:bg-[#1B2724] overflow-hidden"
+          className="h-2.5 w-full rounded-full bg-[#F1E8D3] dark:bg-[#0F3125] overflow-hidden"
           role="progressbar"
           aria-valuenow={completedCount}
           aria-valuemin={0}
@@ -249,7 +253,7 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
           aria-label="Daily prayer progress"
         >
           <div
-            className="h-full rounded-full bg-[#0F5149] dark:bg-[#5FA89A] transition-all duration-300"
+            className="h-full rounded-full bg-[#073F2C] dark:bg-[#E6BD58] transition-all duration-300"
             style={{ width: `${progressPct}%` }}
           />
         </div>
@@ -266,8 +270,8 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                   onClick={() => onTogglePrayer(name)}
                   className={`active-press min-h-[34px] px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
                     done
-                      ? 'bg-[#E7F0EE] dark:bg-[#5FA89A]/20 text-[#0F5149] dark:text-[#74B8AB] border-[#0F5149]/30 dark:border-[#5FA89A]/40'
-                      : 'bg-[#F6F7F5] dark:bg-[#0D1412] text-[#56635F] dark:text-[#98A6A1] border-black/10 dark:border-white/15'
+                      ? 'bg-[#E6EFE9] dark:bg-[#E6BD58]/20 text-[#073F2C] dark:text-[#F6DC84] border-[#073F2C]/30 dark:border-[#E6BD58]/40'
+                      : 'bg-[#F8F2E4] dark:bg-[#041710] text-[#526258] dark:text-[#A6B9AF] border-[#C9962F]/28 dark:border-[#E6BD58]/25'
                   }`}
                 >
                   {done ? <Check className="w-3.5 h-3.5" /> : <Circle className="w-3 h-3" />}
@@ -278,7 +282,7 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <span className="text-[11px] font-medium text-[#56635F] dark:text-[#98A6A1]">
+            <span className="text-[11px] font-medium text-[#526258] dark:text-[#A6B9AF]">
               Last 7 days:
             </span>
             <div className="flex items-center gap-1.5">
@@ -288,11 +292,11 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                   title={`${day.label}: ${day.count}/5 prayers`}
                   className={`w-7 h-7 rounded-lg flex flex-col items-center justify-center text-[9px] font-medium border ${
                     day.count === 5
-                      ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412] border-transparent'
+                      ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710] border-transparent'
                       : day.count > 0
-                        ? 'bg-[#E7F0EE] dark:bg-[#5FA89A]/20 text-[#0F5149] dark:text-[#74B8AB] border-[#0F5149]/25'
-                        : 'bg-[#F6F7F5] dark:bg-[#0D1412] text-[#56635F] dark:text-[#98A6A1] border-black/10 dark:border-white/10'
-                  } ${day.isToday ? 'ring-1 ring-[#0F5149] dark:ring-[#74B8AB]' : ''}`}
+                        ? 'bg-[#E6EFE9] dark:bg-[#E6BD58]/20 text-[#073F2C] dark:text-[#F6DC84] border-[#073F2C]/25'
+                        : 'bg-[#F8F2E4] dark:bg-[#041710] text-[#526258] dark:text-[#A6B9AF] border-black/10 dark:border-white/10'
+                  } ${day.isToday ? 'ring-1 ring-[#073F2C] dark:ring-[#F6DC84]' : ''}`}
                 >
                   <span>{day.label}</span>
                 </div>
@@ -303,7 +307,7 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
       </section>
 
       {/* Sub-navigation Tabs */}
-      <div className="flex items-center gap-1 p-1 bg-[#EFF2F0] dark:bg-[#1B2724] rounded-xl overflow-x-auto max-w-full w-fit">
+      <div className="flex items-center gap-1 p-1 bg-[#F1E8D3] dark:bg-[#0F3125] rounded-xl overflow-x-auto max-w-full w-fit">
         {(
           [
             { id: 'steps', label: 'Step-by-Step Salah' },
@@ -324,8 +328,8 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
             }}
             className={`min-h-[40px] px-4 py-2 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
               subTab === tab.id
-                ? 'bg-white dark:bg-[#141E1B] text-[#0F5149] dark:text-[#74B8AB] shadow-xs'
-                : 'text-[#56635F] dark:text-[#98A6A1] hover:text-[#17211E] dark:hover:text-[#ECF0EE]'
+                ? 'bg-[#FFFDF7] dark:bg-[#09241B] text-[#073F2C] dark:text-[#F6DC84] shadow-xs'
+                : 'text-[#526258] dark:text-[#A6B9AF] hover:text-[#0F2B21] dark:hover:text-[#F7F1E2]'
             }`}
           >
             {tab.label}
@@ -336,13 +340,13 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
       {/* Step-by-Step Salah */}
       {subTab === 'steps' && (
         <div className="space-y-4">
-          <div className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] px-5 py-4 space-y-3.5">
+          <div className="bg-[#FFFDF7] dark:bg-[#09241B] rounded-2xl border border-[#C9962F]/25 dark:border-[#E6BD58]/22 px-5 py-4 space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-0.5">
-                <p className="text-sm font-medium text-[#17211E] dark:text-[#ECF0EE]">
+                <p className="text-sm font-medium text-[#0F2B21] dark:text-[#F7F1E2]">
                   Prayer Way Audio Guide · Real Human Recitations
                 </p>
-                <p className="text-xs text-[#56635F] dark:text-[#98A6A1]">
+                <p className="text-xs text-[#526258] dark:text-[#A6B9AF]">
                   Real human audio for Sana, Ruku, Sujood, Jalsah, At-Tahiyyat, Durood Ibrahim, and {selectedReciterMeta.label}’s recitation — with 0.8× slow speed to learn clearly.
                 </p>
               </div>
@@ -352,8 +356,8 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                   onClick={() => setAutoAdvanceSteps((v) => !v)}
                   className={`min-h-[36px] px-3 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     autoAdvanceSteps
-                      ? 'bg-[#E7F0EE] dark:bg-[#5FA89A]/15 border-[#0F5149]/25 dark:border-[#5FA89A]/35 text-[#0F5149] dark:text-[#74B8AB]'
-                      : 'bg-transparent border-black/10 dark:border-white/15 text-[#56635F] dark:text-[#98A6A1]'
+                      ? 'bg-[#E6EFE9] dark:bg-[#E6BD58]/15 border-[#073F2C]/25 dark:border-[#E6BD58]/35 text-[#073F2C] dark:text-[#F6DC84]'
+                      : 'bg-transparent border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-[#526258] dark:text-[#A6B9AF]'
                   }`}
                 >
                   Auto-next {autoAdvanceSteps ? 'On' : 'Off'}
@@ -364,7 +368,7 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                     setActiveAudioSurah(null);
                     setActivePrayerAudioId(isPlayingSalahSequence ? null : SALAH_STEPS[0].id);
                   }}
-                  className="min-h-[36px] px-4 rounded-lg text-xs font-semibold bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="min-h-[36px] px-4 rounded-lg text-xs font-semibold bg-[#073F2C] hover:bg-[#052E20] dark:bg-[#E6BD58] dark:hover:bg-[#F6DC84] text-white dark:text-[#041710] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {isPlayingSalahSequence ? (
                     <>
@@ -381,11 +385,11 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-black/[0.06] dark:border-white/[0.08]">
-              <span className="text-[11px] font-medium text-[#56635F] dark:text-[#98A6A1] shrink-0">
+            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#C9962F]/18 dark:border-[#E6BD58]/16">
+              <span className="text-[11px] font-medium text-[#526258] dark:text-[#A6B9AF] shrink-0">
                 Imam-e-Kaaba / Qari voice:
               </span>
-              <div className="flex items-center gap-1 p-1 bg-[#EFF2F0] dark:bg-[#1B2724] rounded-lg overflow-x-auto max-w-full">
+              <div className="flex items-center gap-1 p-1 bg-[#F1E8D3] dark:bg-[#0F3125] rounded-lg overflow-x-auto max-w-full">
                 {RECITERS.map((r) => (
                   <button
                     key={r.id}
@@ -397,8 +401,8 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                     }}
                     className={`min-h-[30px] px-2.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       reciter === r.id
-                        ? 'bg-white dark:bg-[#141E1B] text-[#0F5149] dark:text-[#74B8AB] shadow-xs'
-                        : 'text-[#56635F] dark:text-[#98A6A1]'
+                        ? 'bg-[#FFFDF7] dark:bg-[#09241B] text-[#073F2C] dark:text-[#F6DC84] shadow-xs'
+                        : 'text-[#526258] dark:text-[#A6B9AF]'
                     }`}
                   >
                     {r.shortLabel}
@@ -408,7 +412,7 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
             </div>
           </div>
 
-          <div className="divide-y divide-black/[0.08] dark:divide-white/[0.1] bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1]">
+          <div className="divide-y divide-black/[0.08] dark:divide-white/[0.1] bg-[#FFFDF7] dark:bg-[#09241B] rounded-2xl border border-[#C9962F]/25 dark:border-[#E6BD58]/22">
             {SALAH_STEPS.map((step, stepIndex) => {
               const saved = isSaved(step.id);
               const fullCopy = `${step.title}\n${step.arabic}\n${step.transliteration}\n${step.translation}`;
@@ -416,8 +420,8 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
               <article key={step.id} className="p-6 sm:p-8 space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#56635F] dark:text-[#98A6A1] mb-1.5">
-                      <span className="font-mono-num text-[#0F5149] dark:text-[#74B8AB] font-medium">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#526258] dark:text-[#A6B9AF] mb-1.5">
+                      <span className="font-mono-num text-[#073F2C] dark:text-[#F6DC84] font-medium">
                         {step.stepNumber}
                       </span>
                       <span aria-hidden="true">·</span>
@@ -429,10 +433,10 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                         </>
                       )}
                     </div>
-                    <h2 className="font-display text-2xl sm:text-[28px] font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+                    <h2 className="font-display text-2xl sm:text-[28px] font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
                       {step.title}
                     </h2>
-                    <p className="mt-1 text-xs sm:text-sm text-[#56635F] dark:text-[#98A6A1]">
+                    <p className="mt-1 text-xs sm:text-sm text-[#526258] dark:text-[#A6B9AF]">
                       {step.whenToSay}
                     </p>
                   </div>
@@ -442,9 +446,9 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                       type="button"
                       onClick={() => handleCopy(step.id, fullCopy)}
                       aria-label={`Copy ${step.title}`}
-                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#56635F] dark:text-[#98A6A1] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] hover:text-[#17211E] dark:hover:text-[#ECF0EE] transition-colors"
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#526258] dark:text-[#A6B9AF] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125] hover:text-[#0F2B21] dark:hover:text-[#F7F1E2] transition-colors"
                     >
-                      {copiedId === step.id ? <Check className="w-4 h-4 text-[#0F5149] dark:text-[#74B8AB]" /> : <Copy className="w-4 h-4" />}
+                      {copiedId === step.id ? <Check className="w-4 h-4 text-[#073F2C] dark:text-[#F6DC84]" /> : <Copy className="w-4 h-4" />}
                     </button>
                     <button
                       type="button"
@@ -460,11 +464,11 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                         })
                       }
                       aria-label={saved ? 'Remove bookmark' : 'Save prayer step'}
-                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#56635F] dark:text-[#98A6A1] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] transition-colors"
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#526258] dark:text-[#A6B9AF] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125] transition-colors"
                     >
                       <Bookmark
                         className={`w-4 h-4 ${
-                          saved ? 'fill-[#967232] text-[#967232] dark:fill-[#C9A45C] dark:text-[#C9A45C]' : ''
+                          saved ? 'fill-[#8E6312] text-[#8E6312] dark:fill-[#E6BD58] dark:text-[#E6BD58]' : ''
                         }`}
                       />
                     </button>
@@ -476,7 +480,7 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                           'fiqh'
                         )
                       }
-                      className="min-h-[40px] px-3 flex items-center gap-1.5 rounded-lg text-xs font-medium text-[#0F5149] dark:text-[#74B8AB] hover:bg-[#E7F0EE] dark:hover:bg-[#5FA89A]/15 transition-colors whitespace-nowrap shrink-0"
+                      className="min-h-[40px] px-3 flex items-center gap-1.5 rounded-lg text-xs font-medium text-[#073F2C] dark:text-[#F6DC84] hover:bg-[#E6EFE9] dark:hover:bg-[#E6BD58]/15 transition-colors whitespace-nowrap shrink-0"
                     >
                       <MessageCircle className="w-3.5 h-3.5" />
                       Explain
@@ -486,24 +490,24 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
 
                 <p
                   dir="rtl"
-                  className={`font-arabic text-right text-[#17211E] dark:text-[#ECF0EE] leading-[2.2] ${arabicClass}`}
+                  className={`font-arabic text-right text-[#0F2B21] dark:text-[#F7F1E2] leading-[2.2] ${arabicClass}`}
                 >
                   {step.arabic}
                 </p>
 
                 <div className="space-y-2.5 max-w-3xl">
                   {showTranslit && (
-                    <p className="text-[15px] italic text-[#0F5149] dark:text-[#74B8AB] leading-relaxed">
+                    <p className="text-[15px] italic text-[#073F2C] dark:text-[#F6DC84] leading-relaxed">
                       {step.transliteration}
                     </p>
                   )}
                   {showTranslation && (
-                    <p className="text-[15px] text-[#32403C] dark:text-[#CFD7D4] leading-relaxed">
+                    <p className="text-[15px] text-[#234135] dark:text-[#E5DEC9] leading-relaxed">
                       {step.translation}
                     </p>
                   )}
                   {step.note && (
-                    <p className="pt-1 text-xs text-[#56635F] dark:text-[#98A6A1] leading-relaxed">
+                    <p className="pt-1 text-xs text-[#526258] dark:text-[#A6B9AF] leading-relaxed">
                       {step.note}
                     </p>
                   )}
@@ -584,23 +588,23 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
             return (
               <article
                 key={guide.name}
-                className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] p-6 sm:p-7 flex flex-col justify-between gap-5"
+                className="bg-[#FFFDF7] dark:bg-[#09241B] rounded-2xl border border-[#C9962F]/25 dark:border-[#E6BD58]/22 p-6 sm:p-7 flex flex-col justify-between gap-5"
               >
                 <div className="space-y-4">
                   <div className="flex items-start justify-between gap-4">
                     <div>
-                      <div className="flex items-center gap-2 text-xs text-[#56635F] dark:text-[#98A6A1] mb-1">
-                        <span className="font-mono-num text-[#0F5149] dark:text-[#74B8AB]">
+                      <div className="flex items-center gap-2 text-xs text-[#526258] dark:text-[#A6B9AF] mb-1">
+                        <span className="font-mono-num text-[#073F2C] dark:text-[#F6DC84]">
                           {formatTime(prayerTimes[guide.name])}
                         </span>
                         <span aria-hidden="true">·</span>
                         <span>{guide.timeWindow}</span>
                       </div>
                       <div className="flex items-baseline gap-3">
-                        <h2 className="font-display text-3xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+                        <h2 className="font-display text-3xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
                           {guide.name}
                         </h2>
-                        <span className="font-arabic text-xl text-[#967232] dark:text-[#C9A45C]" dir="rtl">
+                        <span className="font-arabic text-xl text-[#8E6312] dark:text-[#E6BD58]" dir="rtl">
                           {guide.arabicName}
                         </span>
                       </div>
@@ -611,8 +615,8 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                       onClick={() => onTogglePrayer(guide.name)}
                       className={`min-h-[40px] px-3.5 py-2 flex items-center gap-2 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 ${
                         done
-                          ? 'bg-[#E7F0EE] dark:bg-[#5FA89A]/20 text-[#0F5149] dark:text-[#74B8AB] border-[#0F5149]/25 dark:border-[#5FA89A]/35'
-                          : 'bg-transparent text-[#56635F] dark:text-[#98A6A1] border-black/10 dark:border-white/15 hover:text-[#17211E] dark:hover:text-[#ECF0EE]'
+                          ? 'bg-[#E6EFE9] dark:bg-[#E6BD58]/20 text-[#073F2C] dark:text-[#F6DC84] border-[#073F2C]/25 dark:border-[#E6BD58]/35'
+                          : 'bg-transparent text-[#526258] dark:text-[#A6B9AF] border-[#C9962F]/28 dark:border-[#E6BD58]/25 hover:text-[#0F2B21] dark:hover:text-[#F7F1E2]'
                       }`}
                     >
                       {done ? <CheckCircle2 className="w-4 h-4" /> : <Circle className="w-4 h-4" />}
@@ -620,33 +624,33 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                     </button>
                   </div>
 
-                  <p className="text-[14px] text-[#56635F] dark:text-[#98A6A1] leading-relaxed">
+                  <p className="text-[14px] text-[#526258] dark:text-[#A6B9AF] leading-relaxed">
                     {guide.description}
                   </p>
 
-                  <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08] border-t border-b border-black/[0.06] dark:border-white/[0.08]">
+                  <div className="divide-y divide-[#C9962F]/18 dark:divide-[#E6BD58]/18 border-t border-b border-[#C9962F]/18 dark:border-[#E6BD58]/16">
                     {guide.rakaat.map((r) => (
                       <div
                         key={r.label}
                         className="py-2.5 flex items-center justify-between text-sm"
                       >
-                        <span className="text-[#17211E] dark:text-[#ECF0EE] font-medium">
+                        <span className="text-[#0F2B21] dark:text-[#F7F1E2] font-medium">
                           {r.label}
                         </span>
-                        <span className="text-xs text-[#56635F] dark:text-[#98A6A1] tabular-nums">
+                        <span className="text-xs text-[#526258] dark:text-[#A6B9AF] tabular-nums">
                           {r.type}
                         </span>
                       </div>
                     ))}
                   </div>
 
-                  <p className="text-xs text-[#56635F] dark:text-[#98A6A1] leading-relaxed">
+                  <p className="text-xs text-[#526258] dark:text-[#A6B9AF] leading-relaxed">
                     {guide.recitationStyle}
                   </p>
                 </div>
 
                 <div className="flex items-center justify-between pt-1">
-                  <span className="text-xs font-medium text-[#17211E] dark:text-[#ECF0EE]">
+                  <span className="text-xs font-medium text-[#0F2B21] dark:text-[#F7F1E2]">
                     {guide.totalSummary}
                   </span>
                   <button
@@ -657,7 +661,7 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                         'fiqh'
                       )
                     }
-                    className="min-h-[38px] px-3 flex items-center gap-1.5 text-xs font-medium text-[#0F5149] dark:text-[#74B8AB] hover:bg-[#E7F0EE] dark:hover:bg-[#5FA89A]/15 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                    className="min-h-[38px] px-3 flex items-center gap-1.5 text-xs font-medium text-[#073F2C] dark:text-[#F6DC84] hover:bg-[#E6EFE9] dark:hover:bg-[#E6BD58]/15 rounded-lg transition-colors whitespace-nowrap shrink-0"
                   >
                     <MessageCircle className="w-3.5 h-3.5" />
                     Ask AI guide
@@ -673,10 +677,10 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
       {subTab === 'surahs' && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-[#56635F] dark:text-[#98A6A1]">
+            <p className="text-xs text-[#526258] dark:text-[#A6B9AF]">
               Imam-e-Kaaba &amp; Qari audio for Short Surahs
             </p>
-            <div className="flex items-center gap-1 p-1 bg-[#EFF2F0] dark:bg-[#1B2724] rounded-lg overflow-x-auto max-w-full">
+            <div className="flex items-center gap-1 p-1 bg-[#F1E8D3] dark:bg-[#0F3125] rounded-lg overflow-x-auto max-w-full">
               {RECITERS.map((r) => (
                 <button
                   key={r.id}
@@ -685,8 +689,8 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                   onClick={() => setReciter(r.id)}
                   className={`min-h-[32px] px-3 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     reciter === r.id
-                      ? 'bg-white dark:bg-[#141E1B] text-[#0F5149] dark:text-[#74B8AB] shadow-xs'
-                      : 'text-[#56635F] dark:text-[#98A6A1]'
+                      ? 'bg-[#FFFDF7] dark:bg-[#09241B] text-[#073F2C] dark:text-[#F6DC84] shadow-xs'
+                      : 'text-[#526258] dark:text-[#A6B9AF]'
                   }`}
                 >
                   {r.shortLabel}
@@ -695,7 +699,7 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
             </div>
           </div>
 
-          <div className="divide-y divide-black/[0.08] dark:divide-white/[0.1] bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1]">
+          <div className="divide-y divide-black/[0.08] dark:divide-white/[0.1] bg-[#FFFDF7] dark:bg-[#09241B] rounded-2xl border border-[#C9962F]/25 dark:border-[#E6BD58]/22">
             {ESSENTIAL_SURAHS.map((surah) => {
               const saved = isSaved(surah.id);
               const fullCopy = `${surah.name} (${surah.number})\n${surah.arabic}\n${surah.transliteration}\n${surah.translation}`;
@@ -703,8 +707,8 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                 <article key={surah.id} className="p-6 sm:p-8 space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2 text-xs text-[#56635F] dark:text-[#98A6A1] mb-1">
-                      <span className="font-mono-num text-[#0F5149] dark:text-[#74B8AB]">
+                    <div className="flex items-center gap-2 text-xs text-[#526258] dark:text-[#A6B9AF] mb-1">
+                      <span className="font-mono-num text-[#073F2C] dark:text-[#F6DC84]">
                         Surah {surah.number}
                       </span>
                       <span aria-hidden="true">·</span>
@@ -713,10 +717,10 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                       <span>{surah.versesCount}</span>
                     </div>
                     <div className="flex items-baseline gap-3">
-                      <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+                      <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
                         {surah.name}
                       </h2>
-                      <span className="font-arabic text-xl text-[#967232] dark:text-[#C9A45C]" dir="rtl">
+                      <span className="font-arabic text-xl text-[#8E6312] dark:text-[#E6BD58]" dir="rtl">
                         {surah.arabicName}
                       </span>
                     </div>
@@ -726,9 +730,9 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                       type="button"
                       onClick={() => handleCopy(surah.id, fullCopy)}
                       aria-label={`Copy ${surah.name}`}
-                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#56635F] dark:text-[#98A6A1] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] transition-colors"
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#526258] dark:text-[#A6B9AF] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125] transition-colors"
                     >
-                      {copiedId === surah.id ? <Check className="w-4 h-4 text-[#0F5149] dark:text-[#74B8AB]" /> : <Copy className="w-4 h-4" />}
+                      {copiedId === surah.id ? <Check className="w-4 h-4 text-[#073F2C] dark:text-[#F6DC84]" /> : <Copy className="w-4 h-4" />}
                     </button>
                     <button
                       type="button"
@@ -744,11 +748,11 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                         })
                       }
                       aria-label={saved ? 'Remove bookmark' : 'Save Surah'}
-                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#56635F] dark:text-[#98A6A1] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] transition-colors"
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#526258] dark:text-[#A6B9AF] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125] transition-colors"
                     >
                       <Bookmark
                         className={`w-4 h-4 ${
-                          saved ? 'fill-[#967232] text-[#967232] dark:fill-[#C9A45C] dark:text-[#C9A45C]' : ''
+                          saved ? 'fill-[#8E6312] text-[#8E6312] dark:fill-[#E6BD58] dark:text-[#E6BD58]' : ''
                         }`}
                       />
                     </button>
@@ -760,7 +764,7 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                           'quran'
                         )
                       }
-                      className="min-h-[40px] px-3 flex items-center gap-1.5 rounded-lg text-xs font-medium text-[#0F5149] dark:text-[#74B8AB] hover:bg-[#E7F0EE] dark:hover:bg-[#5FA89A]/15 transition-colors whitespace-nowrap shrink-0"
+                      className="min-h-[40px] px-3 flex items-center gap-1.5 rounded-lg text-xs font-medium text-[#073F2C] dark:text-[#F6DC84] hover:bg-[#E6EFE9] dark:hover:bg-[#E6BD58]/15 transition-colors whitespace-nowrap shrink-0"
                     >
                       <MessageCircle className="w-3.5 h-3.5" />
                       Reflect
@@ -770,23 +774,23 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
 
                 <p
                   dir="rtl"
-                  className={`font-arabic text-right text-[#17211E] dark:text-[#ECF0EE] leading-[2.25] ${arabicClass}`}
+                  className={`font-arabic text-right text-[#0F2B21] dark:text-[#F7F1E2] leading-[2.25] ${arabicClass}`}
                 >
                   {surah.arabic}
                 </p>
 
                 <div className="space-y-2.5 max-w-3xl">
                   {showTranslit && (
-                    <p className="text-[15px] italic text-[#0F5149] dark:text-[#74B8AB] leading-relaxed">
+                    <p className="text-[15px] italic text-[#073F2C] dark:text-[#F6DC84] leading-relaxed">
                       {surah.transliteration}
                     </p>
                   )}
                   {showTranslation && (
-                    <p className="text-[15px] text-[#32403C] dark:text-[#CFD7D4] leading-relaxed">
+                    <p className="text-[15px] text-[#234135] dark:text-[#E5DEC9] leading-relaxed">
                       {surah.translation}
                     </p>
                   )}
-                  <p className="pt-1 text-xs text-[#56635F] dark:text-[#98A6A1]">
+                  <p className="pt-1 text-xs text-[#526258] dark:text-[#A6B9AF]">
                     {surah.usageNote}
                   </p>
                   <SurahAudioButton
@@ -820,10 +824,10 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
       {subTab === 'special' && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-[#56635F] dark:text-[#98A6A1]">
+            <p className="text-xs text-[#526258] dark:text-[#A6B9AF]">
               Imam-e-Kaaba voice for Ayatul Kursi
             </p>
-            <div className="flex items-center gap-1 p-1 bg-[#EFF2F0] dark:bg-[#1B2724] rounded-lg overflow-x-auto max-w-full">
+            <div className="flex items-center gap-1 p-1 bg-[#F1E8D3] dark:bg-[#0F3125] rounded-lg overflow-x-auto max-w-full">
               {RECITERS.map((r) => (
                 <button
                   key={r.id}
@@ -835,8 +839,8 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                   }}
                   className={`min-h-[30px] px-2.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     reciter === r.id
-                      ? 'bg-white dark:bg-[#141E1B] text-[#0F5149] dark:text-[#74B8AB] shadow-xs'
-                      : 'text-[#56635F] dark:text-[#98A6A1]'
+                      ? 'bg-[#FFFDF7] dark:bg-[#09241B] text-[#073F2C] dark:text-[#F6DC84] shadow-xs'
+                      : 'text-[#526258] dark:text-[#A6B9AF]'
                   }`}
                 >
                   {r.shortLabel}
@@ -845,7 +849,7 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
             </div>
           </div>
 
-          <div className="divide-y divide-black/[0.08] dark:divide-white/[0.1] bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1]">
+          <div className="divide-y divide-black/[0.08] dark:divide-white/[0.1] bg-[#FFFDF7] dark:bg-[#09241B] rounded-2xl border border-[#C9962F]/25 dark:border-[#E6BD58]/22">
           {SPECIAL_WRITTEN_PRAYERS.map((item) => {
             const saved = isSaved(item.id);
             const fullCopy = `${item.title}\n${item.arabic}\n${item.transliteration}\n${item.translation}`;
@@ -853,17 +857,17 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
               <article key={item.id} className="p-6 sm:p-8 space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2 text-xs text-[#56635F] dark:text-[#98A6A1] mb-1">
-                      <span className="font-mono-num text-[#0F5149] dark:text-[#74B8AB]">
+                    <div className="flex items-center gap-2 text-xs text-[#526258] dark:text-[#A6B9AF] mb-1">
+                      <span className="font-mono-num text-[#073F2C] dark:text-[#F6DC84]">
                         {item.stepNumber}
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>{item.posture}</span>
                     </div>
-                    <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+                    <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
                       {item.title}
                     </h2>
-                    <p className="mt-1 text-xs sm:text-sm text-[#56635F] dark:text-[#98A6A1]">
+                    <p className="mt-1 text-xs sm:text-sm text-[#526258] dark:text-[#A6B9AF]">
                       {item.whenToSay}
                     </p>
                   </div>
@@ -872,9 +876,9 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                       type="button"
                       onClick={() => handleCopy(item.id, fullCopy)}
                       aria-label={`Copy ${item.title}`}
-                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#56635F] dark:text-[#98A6A1] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] transition-colors"
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#526258] dark:text-[#A6B9AF] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125] transition-colors"
                     >
-                      {copiedId === item.id ? <Check className="w-4 h-4 text-[#0F5149] dark:text-[#74B8AB]" /> : <Copy className="w-4 h-4" />}
+                      {copiedId === item.id ? <Check className="w-4 h-4 text-[#073F2C] dark:text-[#F6DC84]" /> : <Copy className="w-4 h-4" />}
                     </button>
                     <button
                       type="button"
@@ -890,11 +894,11 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                         })
                       }
                       aria-label={saved ? 'Remove bookmark' : 'Save prayer'}
-                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#56635F] dark:text-[#98A6A1] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] transition-colors"
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#526258] dark:text-[#A6B9AF] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125] transition-colors"
                     >
                       <Bookmark
                         className={`w-4 h-4 ${
-                          saved ? 'fill-[#967232] text-[#967232] dark:fill-[#C9A45C] dark:text-[#C9A45C]' : ''
+                          saved ? 'fill-[#8E6312] text-[#8E6312] dark:fill-[#E6BD58] dark:text-[#E6BD58]' : ''
                         }`}
                       />
                     </button>
@@ -906,7 +910,7 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                           'dua'
                         )
                       }
-                      className="min-h-[40px] px-3 flex items-center gap-1.5 rounded-lg text-xs font-medium text-[#0F5149] dark:text-[#74B8AB] hover:bg-[#E7F0EE] dark:hover:bg-[#5FA89A]/15 transition-colors whitespace-nowrap shrink-0"
+                      className="min-h-[40px] px-3 flex items-center gap-1.5 rounded-lg text-xs font-medium text-[#073F2C] dark:text-[#F6DC84] hover:bg-[#E6EFE9] dark:hover:bg-[#E6BD58]/15 transition-colors whitespace-nowrap shrink-0"
                     >
                       <MessageCircle className="w-3.5 h-3.5" />
                       Explain
@@ -916,24 +920,24 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
 
                 <p
                   dir="rtl"
-                  className={`font-arabic text-right text-[#17211E] dark:text-[#ECF0EE] leading-[2.3] ${arabicClass}`}
+                  className={`font-arabic text-right text-[#0F2B21] dark:text-[#F7F1E2] leading-[2.3] ${arabicClass}`}
                 >
                   {item.arabic}
                 </p>
 
                 <div className="space-y-2.5 max-w-3xl">
                   {showTranslit && (
-                    <p className="text-[15px] italic text-[#0F5149] dark:text-[#74B8AB] leading-relaxed">
+                    <p className="text-[15px] italic text-[#073F2C] dark:text-[#F6DC84] leading-relaxed">
                       {item.transliteration}
                     </p>
                   )}
                   {showTranslation && (
-                    <p className="text-[15px] text-[#32403C] dark:text-[#CFD7D4] leading-relaxed">
+                    <p className="text-[15px] text-[#234135] dark:text-[#E5DEC9] leading-relaxed">
                       {item.translation}
                     </p>
                   )}
                   {item.note && (
-                    <p className="pt-1 text-xs text-[#56635F] dark:text-[#98A6A1]">
+                    <p className="pt-1 text-xs text-[#526258] dark:text-[#A6B9AF]">
                       {item.note}
                     </p>
                   )}

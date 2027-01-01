@@ -35,7 +35,7 @@ export const FAMOUS_NAAT_TRACKS: NaatTrack[] = [
     language: 'Urdu',
     kind: 'Naat',
     durationLabel: 'YouTube Audio',
-    note: 'Official original YouTube release — play directly inside Deen Islam World Hub below with lyrics, or switch between Roohani Kidz and Kalam-e-Saad.',
+    note: 'Official original YouTube release — play directly inside Islamic AI Hub below with lyrics, or switch between Roohani Kidz and Kalam-e-Saad.',
     youtubeEmbedUrl: 'https://www.youtube-nocookie.com/embed/egi0W1QkkY4?rel=0&modestbranding=1',
     youtubeVersions: [
       {

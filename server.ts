@@ -3,6 +3,8 @@ import crypto from 'crypto';
 import express, { type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
+import { Readable } from 'node:stream';
+import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 
@@ -413,7 +415,7 @@ async function startServer() {
     res.json({ ok: true });
   });
 
-  // Strictly allow-listed same-origin proxy for saving verified Naat/Nasheed MP3s offline
+  // Strictly allow-listed same-origin streaming proxy for Bayan & Naat MP3 playback/offline saving
   app.get('/api/audio-proxy', async (req: Request, res: Response) => {
     const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
     if (!rawUrl) {
@@ -448,44 +450,75 @@ async function startServer() {
     }
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
+    const headerTimer = setTimeout(() => controller.abort(), 20000);
+    const upstreamHeaders: Record<string, string> = {
+      'User-Agent': 'Mozilla/5.0 (compatible; NoorApp/1.0)',
+    };
+    const rangeHeader = req.headers.range;
+    if (typeof rangeHeader === 'string' && /^bytes=\d*-\d*$/.test(rangeHeader.trim())) {
+      upstreamHeaders.Range = rangeHeader.trim();
+    }
+
     try {
       const upstream = await fetch(parsed.toString(), {
         redirect: 'follow',
         signal: controller.signal,
-        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; NoorApp/1.0)' },
+        headers: upstreamHeaders,
       });
-      if (!upstream.ok || !upstream.body) {
+      clearTimeout(headerTimer);
+
+      if ((!upstream.ok && upstream.status !== 206) || !upstream.body) {
         res.status(upstream.status || 502).json({ error: 'Could not fetch audio file.' });
         return;
       }
 
       const contentType = upstream.headers.get('content-type') || 'audio/mpeg';
       const contentLength = upstream.headers.get('content-length');
-      if (contentLength && Number(contentLength) > 35_000_000) {
+      const contentRange = upstream.headers.get('content-range');
+      const acceptRanges = upstream.headers.get('accept-ranges');
+
+      if (contentLength && Number(contentLength) > 150_000_000) {
         res.status(413).json({ error: 'Audio file is too large to cache offline.' });
         return;
       }
 
-      res.setHeader('Content-Type', contentType.startsWith('audio/') ? contentType : 'audio/mpeg');
+      res.status(upstream.status === 206 ? 206 : 200);
+      res.setHeader(
+        'Content-Type',
+        contentType.startsWith('audio/') || contentType.includes('octet-stream')
+          ? contentType
+          : 'audio/mpeg'
+      );
       if (contentLength) res.setHeader('Content-Length', contentLength);
+      if (contentRange) res.setHeader('Content-Range', contentRange);
+      res.setHeader('Accept-Ranges', acceptRanges || 'bytes');
       res.setHeader('Cache-Control', 'public, max-age=86400');
 
-      const arrayBuf = await upstream.arrayBuffer();
-      if (arrayBuf.byteLength > 35_000_000) {
-        res.status(413).json({ error: 'Audio file is too large to cache offline.' });
-        return;
-      }
-      res.send(Buffer.from(arrayBuf));
+      const nodeStream = Readable.fromWeb(upstream.body as unknown as NodeReadableStream<Uint8Array>);
+      const onClose = () => {
+        if (!nodeStream.destroyed) nodeStream.destroy();
+        controller.abort();
+      };
+      req.on('close', onClose);
+      nodeStream.on('error', () => {
+        if (!res.headersSent) {
+          res.status(502).json({ error: 'Audio stream interrupted.' });
+        } else {
+          res.end();
+        }
+      });
+      nodeStream.on('end', () => {
+        req.off('close', onClose);
+      });
+      nodeStream.pipe(res);
     } catch (err) {
+      clearTimeout(headerTimer);
       if (!res.headersSent) {
         const isAbort = err instanceof Error && err.name === 'AbortError';
         res
           .status(isAbort ? 504 : 502)
           .json({ error: isAbort ? 'Audio host timed out.' : 'Failed to download audio file.' });
       }
-    } finally {
-      clearTimeout(timer);
     }
   });
 
@@ -530,7 +563,7 @@ async function startServer() {
         : '';
 
     const systemInstruction = [
-      'You are Deen Islam World Hub.',
+      'You are Islamic AI Hub.',
       modeGuidance[mode || 'general'] || modeGuidance.general,
       'Give the answer IMMEDIATELY from the provided verified reference sources in 1-2 short, direct sentences (or at most 3 tiny bullets). Zero intro, zero filler, no meta commentary.',
       'Only include Arabic + transliteration + short meaning when quoting a verse or dua.',
@@ -543,7 +576,7 @@ async function startServer() {
 
     const transcript = sanitized
       .slice(-6)
-      .map((m) => `${m.role === 'user' ? 'User' : 'Deen Islam World Hub'}: ${m.content}`)
+      .map((m) => `${m.role === 'user' ? 'User' : 'Islamic AI Hub'}: ${m.content}`)
       .join('\n\n');
 
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
@@ -816,7 +849,7 @@ async function startServer() {
         model: MODEL_NAME,
         input: `Write a gentle, serene 2-paragraph reflection on ${String(reference || 'this Quran verse').slice(0, 120)}:\n${String(arabic || '').slice(0, 500)}\n"${translation.slice(0, 600)}"\nOffer one small practical action to live by it today.`,
         system_instruction:
-          'You are Deen Islam World Hub, a warm and grounded Islamic companion. Write calm, clear, non-preachy reflections in plain prose.',
+          'You are Islamic AI Hub, a warm and grounded Islamic companion. Write calm, clear, non-preachy reflections in plain prose.',
         store: false,
       });
 
@@ -880,7 +913,7 @@ async function startServer() {
           model: MODEL_NAME,
           input: `Give one short, authentic Islamic dua for: "${cleanSituation}". Title, translation, and 1-sentence reflection in ${cleanPreferredLang}.`,
           system_instruction:
-            'You are Deen Islam World Hub. Return concise valid JSON matching the schema. Prefer authentic Quranic or Prophetic duas.',
+            'You are Islamic AI Hub. Return concise valid JSON matching the schema. Prefer authentic Quranic or Prophetic duas.',
           response_format: {
             type: 'text',
             mime_type: 'application/json',
@@ -1173,7 +1206,7 @@ async function startServer() {
         model: MODEL_NAME,
         input: `Write a heartfelt, authentic short Islamic bayan (reminder) in ${cleanLanguage} suited for listeners in ${cleanCountry} on the topic: "${cleanTopic}". Style: ${cleanStyle}. Also provide a concise English summary and one practical takeaway.`,
         system_instruction:
-          'You are Deen Islam World Hub, a serene and respectful Islamic companion. Write a moving, dignified 2-3 paragraph Islamic bayan in the requested language script (starting with Bismillah or Assalamu Alaikum). Do not fabricate specific hadith numbers or impersonate a living scholar; keep it authentic, gentle, and spiritually uplifting. Return valid JSON matching the schema.',
+          'You are Islamic AI Hub, a serene and respectful Islamic companion. Write a moving, dignified 2-3 paragraph Islamic bayan in the requested language script (starting with Bismillah or Assalamu Alaikum). Do not fabricate specific hadith numbers or impersonate a living scholar; keep it authentic, gentle, and spiritually uplifting. Return valid JSON matching the schema.',
         response_format: {
           type: 'text',
           mime_type: 'application/json',
@@ -1776,7 +1809,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Deen Islam World Hub server running on http://localhost:${PORT}`);
+    console.log(`Islamic AI Hub server running on http://localhost:${PORT}`);
   });
 }
 

@@ -3,29 +3,37 @@
 
 @layer base {
   :root {
-    --canvas: #f6f7f5;
-    --surface: #ffffff;
-    --surface-subtle: #eff2f0;
-    --ink: #17211e;
-    --ink-muted: #56635f;
-    --hairline: rgba(23, 33, 30, 0.08);
-    --accent: #0f5149;
-    --accent-hover: #0b3f39;
-    --accent-soft: #e7f0ee;
-    --gold: #967232;
+    --canvas: #f8f2e4;
+    --surface: #fffdf7;
+    --surface-subtle: #f1e8d3;
+    --ink: #0f2b21;
+    --ink-muted: #526258;
+    --hairline: rgba(182, 134, 38, 0.22);
+    --accent: #073f2c;
+    --accent-hover: #052e20;
+    --accent-soft: #e6efe9;
+    --gold: #c9962f;
+    --gold-light: #f6dc84;
+    --gold-deep: #9d6f18;
+    --emerald-deep: #04281b;
+    --emerald-mid: #08402c;
   }
 
   .dark {
-    --canvas: #0d1412;
-    --surface: #141e1b;
-    --surface-subtle: #1b2724;
-    --ink: #ecf0ee;
-    --ink-muted: #98a6a1;
-    --hairline: rgba(236, 240, 238, 0.1);
-    --accent: #5fa89a;
-    --accent-hover: #74b8ab;
-    --accent-soft: rgba(95, 168, 154, 0.15);
-    --gold: #c9a45c;
+    --canvas: #041710;
+    --surface: #09241b;
+    --surface-subtle: #0f3125;
+    --ink: #f7f1e2;
+    --ink-muted: #a6b9af;
+    --hairline: rgba(230, 189, 88, 0.22);
+    --accent: #e6bd58;
+    --accent-hover: #f3d27a;
+    --accent-soft: rgba(230, 189, 88, 0.14);
+    --gold: #e6bd58;
+    --gold-light: #fbe494;
+    --gold-deep: #b88725;
+    --emerald-deep: #02110b;
+    --emerald-mid: #073324;
   }
 
   html {
@@ -37,10 +45,20 @@
 
   body {
     background-color: var(--canvas);
+    background-image:
+      radial-gradient(ellipse at top center, rgba(232, 193, 94, 0.12) 0%, transparent 55%),
+      radial-gradient(circle at bottom right, rgba(7, 63, 44, 0.06) 0%, transparent 45%);
+    background-attachment: fixed;
     color: var(--ink);
     overscroll-behavior-y: none;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  .dark body {
+    background-image:
+      radial-gradient(ellipse at top center, rgba(16, 98, 69, 0.35) 0%, transparent 60%),
+      radial-gradient(circle at bottom right, rgba(230, 189, 88, 0.07) 0%, transparent 45%);
   }
 
   button,
@@ -57,6 +75,105 @@
   }
 }
 
+/* ───────── Royal Emerald & Champagne Gold Signature Surfaces ───────── */
+.royal-header {
+  background: linear-gradient(180deg, #063b28 0%, #042c1d 100%);
+  box-shadow: 0 6px 24px rgba(3, 30, 20, 0.22);
+}
+
+.royal-emerald-card {
+  background: linear-gradient(135deg, #073f2b 0%, #053121 55%, #084832 100%);
+  border: 1.5px solid rgba(230, 189, 88, 0.65);
+  box-shadow:
+    0 12px 30px rgba(4, 38, 25, 0.2),
+    inset 0 1px 0 rgba(251, 228, 148, 0.22);
+}
+
+.royal-ivory-card {
+  background: linear-gradient(180deg, #fffef9 0%, #f9f3e5 100%);
+  border: 1px solid rgba(201, 150, 47, 0.3);
+  box-shadow:
+    0 6px 18px rgba(102, 74, 22, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.dark .royal-ivory-card {
+  background: linear-gradient(180deg, #0b2c20 0%, #072017 100%);
+  border: 1px solid rgba(230, 189, 88, 0.28);
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(230, 189, 88, 0.12);
+}
+
+.gold-btn {
+  background: linear-gradient(180deg, #fbe69b 0%, #ebc258 52%, #cf982c 100%);
+  color: #073222;
+  border: 1px solid #f7df8d;
+  box-shadow:
+    0 6px 16px rgba(15, 38, 26, 0.28),
+    inset 0 1px 0 rgba(255, 252, 232, 0.85);
+}
+
+.gold-btn:hover {
+  background: linear-gradient(180deg, #fdf0b6 0%, #f1cc68 52%, #d8a336 100%);
+}
+
+.emerald-outline-btn {
+  background: rgba(4, 38, 25, 0.72);
+  color: #fbf5e6;
+  border: 1.5px solid rgba(235, 194, 88, 0.72);
+  box-shadow: inset 0 1px 0 rgba(251, 228, 148, 0.18);
+}
+
+.emerald-outline-btn:hover {
+  background: rgba(8, 60, 40, 0.9);
+  border-color: rgba(251, 228, 148, 0.92);
+}
+
+.gold-tile {
+  background: linear-gradient(180deg, #fae598 0%, #e7ba4b 56%, #cb9427 100%);
+  color: #062b1d;
+  border: 1px solid rgba(255, 243, 196, 0.82);
+  box-shadow:
+    0 5px 14px rgba(0, 0, 0, 0.32),
+    inset 0 1px 1px rgba(255, 252, 232, 0.85);
+}
+
+.gold-dock-active {
+  background: linear-gradient(180deg, #fae598 0%, #e7ba4b 56%, #cf982b 100%);
+  color: #062b1d;
+  box-shadow:
+    0 4px 14px rgba(230, 189, 88, 0.35),
+    inset 0 1px 0 rgba(255, 252, 232, 0.85);
+}
+
+.gold-icon-ring {
+  border: 1.25px solid rgba(235, 194, 88, 0.65);
+  background: rgba(6, 56, 38, 0.75);
+  color: #f6e29c;
+}
+
+.gold-icon-ring:hover {
+  background: rgba(11, 78, 54, 0.9);
+  border-color: #f6dc84;
+}
+
+.royal-lattice-overlay {
+  background-image: url("data:image/svg+xml,%3Csvg width='56' height='56' viewBox='0 0 56 56' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23e8c15e' stroke-opacity='0.14' stroke-width='0.9'%3E%3Cpath d='M28 0L34 22L56 28L34 34L28 56L22 34L0 28L22 22Z'/%3E%3Ccircle cx='28' cy='28' r='6'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+.royal-dock {
+  background: linear-gradient(180deg, #063d29 0%, #032619 100%);
+  border-top: 2px solid #e2b850;
+  box-shadow: 0 -8px 26px rgba(3, 28, 19, 0.32);
+}
+
+.royal-footer {
+  background: linear-gradient(180deg, #063826 0%, #032418 100%);
+  border-top: 1.5px solid rgba(226, 184, 80, 0.55);
+  color: #e9e2ce;
+}
+
 .pt-safe {
   padding-top: env(safe-area-inset-top, 0px);
 }
@@ -66,7 +183,7 @@
 }
 
 .active-press {
-  transition: transform 120ms cubic-bezier(0.2, 0, 0, 1), background-color 160ms ease, color 160ms ease;
+  transition: transform 120ms cubic-bezier(0.2, 0, 0, 1), background-color 160ms ease, color 160ms ease, border-color 160ms ease;
 }
 
 .active-press:active {
@@ -151,3 +268,55 @@
   }
 }
 
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ───────── Accessibility & Typography Preferences ───────── */
+html[data-font-scale='sm'] {
+  font-size: 14.5px;
+}
+html[data-font-scale='md'] {
+  font-size: 16px;
+}
+html[data-font-scale='lg'] {
+  font-size: 17.5px;
+}
+html[data-font-scale='xl'] {
+  font-size: 19px;
+}
+
+html.a11y-reading-comfort body {
+  line-height: 1.75;
+  letter-spacing: 0.012em;
+}
+
+html.a11y-high-contrast {
+  --canvas: #fffdf7;
+  --ink: #051811;
+  --ink-muted: #1e372e;
+  --accent: #043222;
+  --hairline: rgba(5, 24, 17, 0.28);
+}
+html.a11y-high-contrast.dark {
+  --canvas: #020c08;
+  --surface: #061d14;
+  --ink: #ffffff;
+  --ink-muted: #e6dcc2;
+  --accent: #f3d27a;
+  --hairline: rgba(243, 210, 122, 0.36);
+}
+
+html.a11y-reduce-motion *,
+html.a11y-reduce-motion *::before,
+html.a11y-reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}

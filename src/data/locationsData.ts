@@ -1,4 +1,7 @@
 import { CityLocation } from '../types';
+import { EXTENDED_COUNTRY_LOCATIONS, getCountryFlag } from './extendedCountries';
+
+export { getCountryFlag };
 
 export type LocationRegion = 'Pakistan' | 'Middle East' | 'Asia' | 'Africa' | 'Europe & Global';
 
@@ -247,4 +250,8 @@ export const ALL_LOCATIONS: DirectoryLocation[] = [
   { id: 'sao-paulo', name: 'São Paulo', country: 'Brazil', region: 'Europe & Global', lat: -23.5505, lng: -46.6333, tzOffset: -3 },
   { id: 'buenos-aires', name: 'Buenos Aires', country: 'Argentina', region: 'Europe & Global', lat: -34.6037, lng: -58.3816, tzOffset: -3 },
   { id: 'auckland', name: 'Auckland', country: 'New Zealand', region: 'Europe & Global', lat: -36.8485, lng: 174.7633, tzOffset: 12 },
+  // ───────── ALL REMAINING COUNTRIES & TERRITORIES WORLDWIDE ─────────
+  ...EXTENDED_COUNTRY_LOCATIONS,
 ];
+
+export const TOTAL_UNIQUE_COUNTRIES = new Set(ALL_LOCATIONS.map((l) => l.country)).size;

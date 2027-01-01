@@ -98,7 +98,7 @@ export const AzanSettingsPanel: React.FC<AzanSettingsPanelProps> = ({
   };
 
   return (
-    <div className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] p-5 space-y-4">
+    <div className="bg-[#FFFDF7] dark:bg-[#09241B] rounded-2xl border border-[#C9962F]/25 dark:border-[#E6BD58]/22 p-5 space-y-4">
       <audio
         ref={previewAudioRef}
         src={selectedVoice.url}
@@ -114,15 +114,15 @@ export const AzanSettingsPanel: React.FC<AzanSettingsPanelProps> = ({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-0.5">
-          <p className="text-sm font-semibold text-[#17211E] dark:text-[#ECF0EE] inline-flex items-center gap-2">
+          <p className="text-sm font-semibold text-[#0F2B21] dark:text-[#F7F1E2] inline-flex items-center gap-2">
             {prefs.enabled ? (
-              <BellRing className="w-4 h-4 text-[#0F5149] dark:text-[#74B8AB]" />
+              <BellRing className="w-4 h-4 text-[#073F2C] dark:text-[#F6DC84]" />
             ) : (
-              <BellOff className="w-4 h-4 text-[#56635F] dark:text-[#98A6A1]" />
+              <BellOff className="w-4 h-4 text-[#526258] dark:text-[#A6B9AF]" />
             )}
             Azan Alert When Prayer Time Arrives
           </p>
-          <p className="text-xs text-[#56635F] dark:text-[#98A6A1]">
+          <p className="text-xs text-[#526258] dark:text-[#A6B9AF]">
             Automatically shows the Azan prompt and optional audio when the prayer countdown reaches 00:00:00.
           </p>
         </div>
@@ -132,8 +132,8 @@ export const AzanSettingsPanel: React.FC<AzanSettingsPanelProps> = ({
           onClick={() => onChange({ ...prefs, enabled: !prefs.enabled })}
           className={`min-h-[38px] px-4 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
             prefs.enabled
-              ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412]'
-              : 'bg-[#EFF2F0] dark:bg-[#1B2724] text-[#56635F] dark:text-[#98A6A1]'
+              ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710]'
+              : 'bg-[#F1E8D3] dark:bg-[#0F3125] text-[#526258] dark:text-[#A6B9AF]'
           }`}
         >
           Azan {prefs.enabled ? 'On' : 'Off'}
@@ -141,16 +141,16 @@ export const AzanSettingsPanel: React.FC<AzanSettingsPanelProps> = ({
       </div>
 
       {/* Voice choice + Preview */}
-      <div className="space-y-2.5 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
+      <div className="space-y-2.5 pt-3 border-t border-[#C9962F]/18 dark:border-[#E6BD58]/16">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-medium text-[#56635F] dark:text-[#98A6A1] inline-flex items-center gap-1.5">
-            <Volume2 className="w-3.5 h-3.5 text-[#0F5149] dark:text-[#74B8AB]" />
+          <span className="text-xs font-medium text-[#526258] dark:text-[#A6B9AF] inline-flex items-center gap-1.5">
+            <Volume2 className="w-3.5 h-3.5 text-[#073F2C] dark:text-[#F6DC84]" />
             Azan Voice: {selectedVoice.label} ({selectedVoice.note})
           </span>
           <button
             type="button"
             onClick={() => void handleTogglePreview()}
-            className="min-h-[34px] px-3 rounded-lg bg-[#E7F0EE] dark:bg-[#5FA89A]/15 text-[#0F5149] dark:text-[#74B8AB] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[34px] px-3 rounded-lg bg-[#E6EFE9] dark:bg-[#E6BD58]/15 text-[#073F2C] dark:text-[#F6DC84] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
           >
             {loadingPreview ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -163,7 +163,7 @@ export const AzanSettingsPanel: React.FC<AzanSettingsPanelProps> = ({
           </button>
         </div>
 
-        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#EFF2F0] dark:bg-[#1B2724]">
+        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#F1E8D3] dark:bg-[#0F3125]">
           {AZAN_VOICES.map((v) => (
             <button
               key={v.id}
@@ -171,8 +171,8 @@ export const AzanSettingsPanel: React.FC<AzanSettingsPanelProps> = ({
               onClick={() => handleSelectVoice(v.id)}
               className={`min-h-[34px] px-2 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
                 prefs.voice === v.id
-                  ? 'bg-white dark:bg-[#141E1B] text-[#0F5149] dark:text-[#74B8AB] shadow-xs'
-                  : 'text-[#56635F] dark:text-[#98A6A1]'
+                  ? 'bg-[#FFFDF7] dark:bg-[#09241B] text-[#073F2C] dark:text-[#F6DC84] shadow-xs'
+                  : 'text-[#526258] dark:text-[#A6B9AF]'
               }`}
             >
               {v.shortLabel}
@@ -186,8 +186,8 @@ export const AzanSettingsPanel: React.FC<AzanSettingsPanelProps> = ({
       </div>
 
       {/* Per-prayer toggles */}
-      <div className="space-y-2 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
-        <p className="text-xs font-medium text-[#56635F] dark:text-[#98A6A1]">
+      <div className="space-y-2 pt-3 border-t border-[#C9962F]/18 dark:border-[#E6BD58]/16">
+        <p className="text-xs font-medium text-[#526258] dark:text-[#A6B9AF]">
           Play Azan option for:
         </p>
         <div className="flex flex-wrap gap-2">
@@ -200,8 +200,8 @@ export const AzanSettingsPanel: React.FC<AzanSettingsPanelProps> = ({
                 onClick={() => handleTogglePrayer(name)}
                 className={`min-h-[34px] px-3 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active
-                    ? 'bg-[#E7F0EE] dark:bg-[#5FA89A]/20 text-[#0F5149] dark:text-[#74B8AB] border-[#0F5149]/30 dark:border-[#5FA89A]/40'
-                    : 'bg-transparent text-[#56635F] dark:text-[#98A6A1] border-black/10 dark:border-white/15'
+                    ? 'bg-[#E6EFE9] dark:bg-[#E6BD58]/20 text-[#073F2C] dark:text-[#F6DC84] border-[#073F2C]/30 dark:border-[#E6BD58]/40'
+                    : 'bg-transparent text-[#526258] dark:text-[#A6B9AF] border-[#C9962F]/28 dark:border-[#E6BD58]/25'
                 }`}
               >
                 {name} {active ? '✓' : ''}
@@ -212,15 +212,15 @@ export const AzanSettingsPanel: React.FC<AzanSettingsPanelProps> = ({
       </div>
 
       {/* Auto-play & actions */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-[#C9962F]/18 dark:border-[#E6BD58]/16">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => onChange({ ...prefs, autoPlay: !prefs.autoPlay })}
             className={`min-h-[36px] px-3 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               prefs.autoPlay
-                ? 'border-[#0F5149]/30 bg-[#E7F0EE] dark:bg-[#5FA89A]/15 text-[#0F5149] dark:text-[#74B8AB]'
-                : 'border-black/10 dark:border-white/15 text-[#56635F] dark:text-[#98A6A1]'
+                ? 'border-[#073F2C]/30 bg-[#E6EFE9] dark:bg-[#E6BD58]/15 text-[#073F2C] dark:text-[#F6DC84]'
+                : 'border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-[#526258] dark:text-[#A6B9AF]'
             }`}
           >
             Auto-play Audio {prefs.autoPlay ? 'On' : 'Off'}
@@ -230,7 +230,7 @@ export const AzanSettingsPanel: React.FC<AzanSettingsPanelProps> = ({
             <button
               type="button"
               onClick={() => void handleEnableBrowserNotifications()}
-              className="min-h-[36px] px-3 rounded-lg border border-black/10 dark:border-white/15 text-xs font-medium text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[36px] px-3 rounded-lg border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs font-medium text-[#0F2B21] dark:text-[#F7F1E2] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Bell className="w-3.5 h-3.5" />
               Enable alert notice
@@ -245,7 +245,7 @@ export const AzanSettingsPanel: React.FC<AzanSettingsPanelProps> = ({
             setPreviewing(false);
             onTestAlert();
           }}
-          className="min-h-[36px] px-4 rounded-lg bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+          className="min-h-[36px] px-4 rounded-lg bg-[#073F2C] hover:bg-[#052E20] dark:bg-[#E6BD58] dark:hover:bg-[#F6DC84] text-white dark:text-[#041710] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
         >
           <BellRing className="w-3.5 h-3.5" />
           Test Azan Alert
@@ -253,7 +253,7 @@ export const AzanSettingsPanel: React.FC<AzanSettingsPanelProps> = ({
       </div>
 
       {notifStatus && (
-        <p className="text-xs text-[#0F5149] dark:text-[#74B8AB]">{notifStatus}</p>
+        <p className="text-xs text-[#073F2C] dark:text-[#F6DC84]">{notifStatus}</p>
       )}
     </div>
   );

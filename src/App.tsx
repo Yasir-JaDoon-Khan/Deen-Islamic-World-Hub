@@ -1,16 +1,20 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bookmark,
   BookOpen,
-  CircleDot,
   Globe,
-  HandHeart,
   Home,
+  MessageCircle,
   Moon,
-  Music,
-  ScrollText,
   Settings,
+  Sparkles,
   Sun,
 } from 'lucide-react';
+import {
+  HeaderGoldWave,
+  MosqueBrandEmblem,
+  MosqueSkylineBorder,
+} from './components/IslamicOrnaments';
 import {
   AzanVoiceId,
   BookmarkItem,
@@ -63,6 +67,18 @@ const AzanAlertModal = lazy(() => import('./components/AzanAlertModal').then((m)
 const SettingsModal = lazy(() => import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal })));
 const LanguageModal = lazy(() => import('./components/LanguageModal').then((m) => ({ default: m.LanguageModal })));
 
+import {
+  applyAccessibilityPrefs,
+  loadAccessibilityPrefs,
+  loadSavedConversations,
+  saveSavedConversations,
+} from './lib/appSettings';
+import type { SettingsSectionId } from './components/SettingsModal';
+import type { HubSection } from './components/HubView';
+
+const PoliciesView = lazy(() => import('./components/PoliciesView').then((m) => ({ default: m.PoliciesView })));
+const HubView = lazy(() => import('./components/HubView').then((m) => ({ default: m.HubView })));
+
 const PRAYER_ORDER: PrayerName[] = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 const VALID_TABS: ViewTab[] = [
   'today',
@@ -75,6 +91,8 @@ const VALID_TABS: ViewTab[] = [
   'tasbih',
   'qibla',
   'saved',
+  'hub',
+  'policies',
 ];
 
 function getInitialTabFromUrl(): ViewTab {
@@ -101,14 +119,12 @@ const DESKTOP_NAV: Array<{ id: ViewTab; label: string }> = [
   { id: 'qibla', label: 'Qibla' },
 ];
 
-const MOBILE_NAV: Array<{ id: ViewTab; label: string; icon: typeof Home }> = [
-  { id: 'today', label: 'Today', icon: Home },
-  { id: 'prayers', label: 'Prayers', icon: ScrollText },
+const MOBILE_DOCK: Array<{ id: ViewTab | 'settings'; label: string; icon: typeof Home }> = [
+  { id: 'today', label: 'Home', icon: Home },
   { id: 'quran', label: 'Quran', icon: BookOpen },
-  { id: 'duas', label: 'Duas', icon: HandHeart },
-  { id: 'tasbih', label: 'Tasbih', icon: CircleDot },
-  { id: 'bayanat', label: 'Bayanat', icon: Globe },
-  { id: 'naat', label: 'Naat', icon: Music },
+  { id: 'ask', label: 'AI Chat', icon: MessageCircle },
+  { id: 'saved', label: 'Bookmarks', icon: Bookmark },
+  { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
 const EMPTY_DAY: Record<PrayerName, boolean> = {
@@ -144,10 +160,67 @@ export default function App() {
     isTest?: boolean;
   } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<SettingsSectionId>('account');
+  const [hubSection, setHubSection] = useState<HubSection>('dashboard');
   const [languageOpen, setLanguageOpen] = useState(false);
+  const [selectedPolicyId, setSelectedPolicyId] = useState<string | null>(null);
   const { language, t } = useLanguage();
 
   const triggeredKeysRef = useRef<Set<string>>(new Set());
+
+  const handleOpenSettings = (section?: string) => {
+    setSettingsSection((section as SettingsSectionId) || 'account');
+    setSettingsOpen(true);
+  };
+
+  const handleOpenHub = (section: HubSection = 'dashboard') => {
+    setHubSection(section);
+    setActiveTab('hub');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenPolicy = (policyId?: string) => {
+    setSelectedPolicyId(policyId ?? 'privacy-policy');
+    setActiveTab('policies');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleLocalDataCleared = () => {
+    setBookmarks([]);
+    setPrayerLog({});
+    setChatMessages([]);
+    setPreferences(loadPreferences());
+    setReminderPrefs(loadReminderPrefs());
+    setTasbih(loadTasbih());
+    setTheme(loadTheme());
+    applyAccessibilityPrefs(loadAccessibilityPrefs());
+  };
+
+  // Apply saved accessibility preferences on startup
+  useEffect(() => {
+    applyAccessibilityPrefs(loadAccessibilityPrefs());
+  }, []);
+
+  // Auto-save active AI conversation into chat history for Dashboard / History
+  useEffect(() => {
+    if (chatMessages.length === 0) return;
+    const firstUser = chatMessages.find((m) => m.role === 'user');
+    const title = (firstUser?.content || 'Islamic AI Conversation').slice(0, 60);
+    const id = `conv-${chatMessages[0].id}`;
+    const existing = loadSavedConversations().filter((c) => c.id !== id);
+    const nowIso = new Date().toISOString();
+    saveSavedConversations([
+      {
+        id,
+        title,
+        mode: chatMode,
+        messages: chatMessages,
+        updatedAt: nowIso,
+        createdAt: nowIso,
+      },
+      ...existing,
+    ]);
+  }, [chatMessages, chatMode]);
 
   // Sync theme + native browser status bar color
   useEffect(() => {
@@ -157,7 +230,7 @@ export default function App() {
     } else {
       root.classList.remove('dark');
     }
-    const themeColor = theme === 'dark' ? '#0D1412' : '#F6F7F5';
+    const themeColor = theme === 'dark' ? '#041710' : '#053322';
     document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
       if (!meta.getAttribute('media')) {
         meta.setAttribute('content', themeColor);
@@ -257,7 +330,7 @@ export default function App() {
             if (reminderPrefs.prayerNotifications || azanPrefs.enabled) {
               void sendNoorNotification({
                 title: `Time for ${name} Prayer`,
-                body: `${name} (${formatTime(prayerDate)}) has arrived. Tap to open Deen Islam World Hub.`,
+                body: `${name} (${formatTime(prayerDate)}) has arrived. Tap to open Islamic AI Hub.`,
                 tag: `noor-prayer-${dayKey}-${name}`,
                 url: '/?tab=prayers',
               });
@@ -399,16 +472,20 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-[#F6F7F5] dark:bg-[#0D1412] text-[#17211E] dark:text-[#ECF0EE] transition-colors">
-      {/* Top App Bar */}
-      <header className="sticky top-0 z-30 pt-safe bg-[#F6F7F5]/95 dark:bg-[#0D1412]/95 backdrop-blur-lg border-b border-black/[0.08] dark:border-white/[0.1]">
-        <div className="max-w-7xl mx-auto h-14 sm:h-16 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-3 sm:gap-4 lg:gap-6">
+    <div className="min-h-[100dvh] flex flex-col bg-[#F8F2E4] dark:bg-[#041710] text-[#0F2B21] dark:text-[#F7F1E2] transition-colors">
+      {/* Top Royal Emerald Header with Gold Arch Emblem & Curved Gold Trim */}
+      <header className="sticky top-0 z-30 pt-safe royal-header relative">
+        <div className="royal-lattice-overlay pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
+        <div className="relative max-w-7xl mx-auto h-16 sm:h-[72px] px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-3 sm:gap-4 lg:gap-6">
           <button
             type="button"
             onClick={() => handleNavigate('today')}
-            className="active-press font-display text-xl sm:text-2xl lg:text-[26px] font-semibold tracking-tight leading-none text-[#0F5149] dark:text-[#74B8AB] whitespace-nowrap shrink-0 cursor-pointer"
+            className="active-press inline-flex items-center gap-2 sm:gap-2.5 text-left whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Deen Islam World Hub
+            <MosqueBrandEmblem className="w-9 h-8 sm:w-11 sm:h-10 shrink-0" />
+            <span className="font-display text-xl sm:text-2xl lg:text-[27px] font-semibold tracking-tight leading-none text-[#FBF5E6]">
+              Islamic AI Hub
+            </span>
           </button>
 
           <nav
@@ -424,8 +501,8 @@ export default function App() {
                   onClick={() => handleNavigate(item.id)}
                   className={`active-press text-sm font-medium whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
                     active
-                      ? 'text-[#0F5149] dark:text-[#74B8AB] border-[#0F5149] dark:border-[#74B8AB]'
-                      : 'text-[#56635F] dark:text-[#98A6A1] border-transparent hover:text-[#17211E] dark:hover:text-[#ECF0EE]'
+                      ? 'text-[#F6DC84] border-[#E8BF55]'
+                      : 'text-[#EAE2CF]/85 border-transparent hover:text-[#FBE69B]'
                   }`}
                 >
                   {t.nav[item.id] || item.label}
@@ -440,7 +517,7 @@ export default function App() {
               onClick={() => setLanguageOpen(true)}
               aria-label={`${t.language}: ${language.name}`}
               title={`${t.language}: ${language.nativeName}`}
-              className="active-press min-h-[38px] px-2.5 rounded-xl border border-black/10 dark:border-white/15 bg-white dark:bg-[#141E1B] text-[#0F5149] dark:text-[#74B8AB] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+              className="active-press gold-icon-ring min-h-[38px] min-w-[38px] px-2.5 rounded-full text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
             >
               <Globe className="w-4 h-4 shrink-0" />
               <span className="hidden sm:inline uppercase">{language.code}</span>
@@ -448,12 +525,23 @@ export default function App() {
             <button
               type="button"
               onClick={() => handleNavigate('ask')}
-              className="active-press min-h-[38px] px-3.5 sm:px-4 py-2 rounded-xl bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412] text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 shadow-xs transition-colors cursor-pointer"
+              className="active-press gold-btn min-h-[38px] px-3 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer"
             >
+              <Sparkles className="w-3.5 h-3.5 shrink-0 fill-current" />
               {t.askAi}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleOpenSettings('account')}
+              aria-label={t.settings}
+              title={t.settings}
+              className="active-press gold-icon-ring min-h-[38px] min-w-[38px] rounded-full inline-flex items-center justify-center cursor-pointer shrink-0"
+            >
+              <Settings className="w-4 h-4 shrink-0" />
             </button>
           </div>
         </div>
+        <HeaderGoldWave />
       </header>
 
       {/* Main Content with smooth native-style view transition & lazy chunk loading */}
@@ -477,7 +565,8 @@ export default function App() {
             onNavigate={handleNavigate}
             onAskAi={handleAskAi}
             onTestAzan={handleTestAzan}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={() => handleOpenSettings('location')}
+            onOpenHub={handleOpenHub}
           />
         )}
 
@@ -553,101 +642,209 @@ export default function App() {
             onToggleBookmark={handleToggleBookmark}
           />
         )}
+
+        {activeTab === 'hub' && (
+          <HubView
+            initialSection={hubSection}
+            completedPrayers={completedPrayers}
+            bookmarks={bookmarks}
+            onToggleBookmark={handleToggleBookmark}
+            onNavigate={handleNavigate}
+            onAskAi={handleAskAi}
+            onOpenSettings={handleOpenSettings}
+            onOpenPolicy={handleOpenPolicy}
+          />
+        )}
+
+        {activeTab === 'policies' && (
+          <PoliciesView
+            initialPolicyId={selectedPolicyId}
+            onDataCleared={handleLocalDataCleared}
+          />
+        )}
         </Suspense>
+
+        {/* Compact Mobile Policies, Hub & Settings Strip */}
+        <div className="md:hidden mt-10 pt-5 border-t border-[#C9962F]/25 text-center space-y-2.5 text-xs text-[#526258] dark:text-[#A6B9AF]">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+            <button type="button" onClick={() => handleOpenHub('dashboard')} className="hover:text-[#073F2C] dark:hover:text-[#F6DC84] cursor-pointer">
+              Learn &amp; Hub
+            </button>
+            <button type="button" onClick={() => handleOpenSettings('account')} className="hover:text-[#073F2C] dark:hover:text-[#F6DC84] cursor-pointer">
+              Settings
+            </button>
+            <button type="button" onClick={() => handleOpenHub('admin')} className="hover:text-[#073F2C] dark:hover:text-[#F6DC84] cursor-pointer">
+              Admin
+            </button>
+            <button type="button" onClick={() => handleOpenPolicy('privacy-policy')} className="hover:text-[#073F2C] dark:hover:text-[#F6DC84] cursor-pointer">
+              Privacy Policy
+            </button>
+            <button type="button" onClick={() => handleOpenPolicy('terms-and-conditions')} className="hover:text-[#073F2C] dark:hover:text-[#F6DC84] cursor-pointer">
+              Terms
+            </button>
+            <button type="button" onClick={() => handleOpenPolicy('help-and-support')} className="hover:text-[#073F2C] dark:hover:text-[#F6DC84] cursor-pointer">
+              Help
+            </button>
+            <button type="button" onClick={() => handleOpenPolicy('contact-us')} className="hover:text-[#073F2C] dark:hover:text-[#F6DC84] cursor-pointer">
+              Contact
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => handleOpenPolicy('privacy-policy')}
+            className="text-[11px] font-semibold text-[#073F2C] dark:text-[#F6DC84] hover:underline cursor-pointer"
+          >
+            View All 20 Website Policies &amp; Data Controls
+          </button>
+        </div>
       </main>
 
-      {/* Quiet Footer */}
-      <footer className="hidden md:block border-t border-black/[0.08] dark:border-white/[0.1] py-8 px-8">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4 text-xs text-[#56635F] dark:text-[#98A6A1]">
-          <div className="flex items-center gap-4">
-            <span className="font-display text-lg font-semibold text-[#0F5149] dark:text-[#74B8AB]">
-              Deen Islam World Hub
-            </span>
-            <span>Quran, Prayer Times, Azan, Duas, Bayanat &amp; Naat</span>
+      {/* Ornamental Islamic Mosque Skyline Silhouette */}
+      <div className="pointer-events-none w-full overflow-hidden -mb-px pb-14 md:pb-0">
+        <MosqueSkylineBorder className="w-full h-12 sm:h-16 md:h-20" />
+      </div>
+
+      {/* Royal Emerald & Gold Footer */}
+      <footer className="hidden md:block royal-footer py-8 px-8">
+        <div className="max-w-7xl mx-auto space-y-5 text-xs text-[#DFD7C4]/90">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <MosqueBrandEmblem className="w-8 h-7 shrink-0" />
+              <span className="font-display text-xl font-semibold text-[#F6DC84]">
+                Islamic AI Hub
+              </span>
+              <span className="text-[#EAE2CF]/70">Quran, Prayer Times, Azan, Duas, Bayanat &amp; Naat</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-5">
+              <button
+                type="button"
+                onClick={() => handleOpenHub('dashboard')}
+                className="hover:text-[#FBE69B] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Dashboard &amp; Hub
+              </button>
+              <button
+                type="button"
+                onClick={() => handleOpenHub('admin')}
+                className="hover:text-[#FBE69B] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Admin
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavigate('qibla')}
+                className="hover:text-[#FBE69B] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Qibla &amp; Times
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavigate('saved')}
+                className="hover:text-[#FBE69B] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Saved ({bookmarks.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setLanguageOpen(true)}
+                className="hover:text-[#FBE69B] transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <Globe className="w-3.5 h-3.5 text-[#E8BF55]" />
+                {language.nativeName}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleOpenSettings('account')}
+                className="hover:text-[#FBE69B] transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <Settings className="w-3.5 h-3.5 text-[#E8BF55]" />
+                {t.settings}
+              </button>
+              <button
+                type="button"
+                onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+                className="hover:text-[#FBE69B] transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                {theme === 'light' ? (
+                  <Moon className="w-3.5 h-3.5 text-[#E8BF55]" />
+                ) : (
+                  <Sun className="w-3.5 h-3.5 text-[#E8BF55]" />
+                )}
+                {theme === 'light' ? t.darkMode : t.lightMode}
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-6">
+
+          <div className="pt-4 border-t border-[#E8BF55]/25 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 text-[11px]">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+              {[
+                ['privacy-policy', 'Privacy Policy'],
+                ['terms-and-conditions', 'Terms & Conditions'],
+                ['disclaimer', 'Disclaimer'],
+                ['about-us', 'About Us'],
+                ['contact-us', 'Contact Us'],
+                ['help-and-support', 'Help & Support'],
+                ['copyright-policy', 'Copyright'],
+                ['cookie-policy', 'Cookies'],
+                ['account-deletion-policy', 'Delete Data'],
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => handleOpenPolicy(id)}
+                  className="hover:text-[#FBE69B] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <button
               type="button"
-              onClick={() => handleNavigate('qibla')}
-              className="hover:text-[#17211E] dark:hover:text-[#ECF0EE] transition-colors cursor-pointer"
+              onClick={() => handleOpenPolicy('privacy-policy')}
+              className="font-semibold text-[#F6DC84] hover:underline cursor-pointer whitespace-nowrap"
             >
-              Qibla &amp; Times
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNavigate('saved')}
-              className="hover:text-[#17211E] dark:hover:text-[#ECF0EE] transition-colors cursor-pointer"
-            >
-              Saved ({bookmarks.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setLanguageOpen(true)}
-              className="hover:text-[#17211E] dark:hover:text-[#ECF0EE] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Globe className="w-3.5 h-3.5" />
-              {language.nativeName}
-            </button>
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              className="hover:text-[#17211E] dark:hover:text-[#ECF0EE] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Settings className="w-3.5 h-3.5" />
-              {t.settings}
-            </button>
-            <button
-              type="button"
-              onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
-              className="hover:text-[#17211E] dark:hover:text-[#ECF0EE] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              {theme === 'light' ? (
-                <Moon className="w-3.5 h-3.5" />
-              ) : (
-                <Sun className="w-3.5 h-3.5" />
-              )}
-              {theme === 'light' ? t.darkMode : t.lightMode}
+              All 20 Policies &amp; Support
             </button>
           </div>
         </div>
       </footer>
 
-      {/* Mobile Bottom Tab Bar — native-style active pill & safe-area inset */}
+      {/* Mobile Bottom Dock — Royal Emerald & Luminous Gold Active Pill */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 pb-safe bg-white/95 dark:bg-[#141E1B]/95 backdrop-blur-lg border-t border-black/[0.08] dark:border-white/[0.1] shadow-[0_-4px_20px_rgba(0,0,0,0.04)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.35)]"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 pb-safe royal-dock rounded-t-3xl"
       >
-        <div className="h-16 grid grid-cols-7 px-0.5">
-          {MOBILE_NAV.map((tab) => {
+        <div className="h-[68px] grid grid-cols-5 items-stretch px-1.5 py-1.5">
+          {MOBILE_DOCK.map((tab, idx) => {
             const Icon = tab.icon;
-            const active = activeTab === tab.id;
+            const isSettings = tab.id === 'settings';
+            const active = isSettings ? settingsOpen : !settingsOpen && activeTab === tab.id;
             return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => handleNavigate(tab.id)}
-                aria-current={active ? 'page' : undefined}
-                className={`active-press relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-0.5 transition-colors cursor-pointer ${
-                  active
-                    ? 'text-[#0F5149] dark:text-[#74B8AB]'
-                    : 'text-[#56635F] dark:text-[#98A6A1]'
-                }`}
-              >
-                <span
-                  className={`flex items-center justify-center w-10 h-6 rounded-full transition-colors ${
-                    active ? 'bg-[#E7F0EE] dark:bg-[#5FA89A]/20' : 'bg-transparent'
+              <div key={tab.id} className="relative flex items-center justify-center">
+                {idx > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-0 top-2.5 bottom-2.5 w-px bg-[#E8BF55]/45"
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    isSettings ? handleOpenSettings('account') : handleNavigate(tab.id as ViewTab)
+                  }
+                  aria-current={active ? 'page' : undefined}
+                  className={`active-press w-full h-full mx-0.5 flex flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors cursor-pointer ${
+                    active
+                      ? 'gold-dock-active text-[#062B1D]'
+                      : 'text-[#F6E29C] hover:text-[#FFF0B8]'
                   }`}
                 >
-                  <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={active ? 2.25 : 1.85} />
-                </span>
-                <span
-                  className={`text-[10px] leading-tight whitespace-nowrap ${
-                    active ? 'font-semibold' : 'font-medium'
-                  }`}
-                >
-                  {t.nav[tab.id] || tab.label}
-                </span>
-              </button>
+                  <Icon className="w-[20px] h-[20px] shrink-0" strokeWidth={active ? 2.3 : 1.9} />
+                  <span className="text-[10.5px] font-semibold leading-tight whitespace-nowrap">
+                    {tab.label}
+                  </span>
+                </button>
+              </div>
             );
           })}
         </div>
@@ -672,6 +869,7 @@ export default function App() {
           <SettingsModal
             open={settingsOpen}
             onClose={() => setSettingsOpen(false)}
+            initialSection={settingsSection}
             preferences={preferences}
             setPreferences={setPreferences}
             reminderPrefs={reminderPrefs}
@@ -681,8 +879,10 @@ export default function App() {
             onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
             bookmarkCount={bookmarks.length}
             onNavigate={handleNavigate}
+            onOpenPolicy={handleOpenPolicy}
             onTestAzan={handleTestAzan}
             onOpenLanguagePicker={() => setLanguageOpen(true)}
+            onLocalDataCleared={handleLocalDataCleared}
           />
         )}
 

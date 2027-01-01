@@ -4,15 +4,26 @@ import {
   BellRing,
   Bookmark,
   BookOpen,
+  Calendar,
   CheckCircle2,
+  ChevronRight,
   Circle,
+  CircleDot,
+  Clock,
   Compass,
   MapPin,
   MessageCircle,
+  Music,
   RotateCcw,
   Settings,
-  SlidersHorizontal,
 } from 'lucide-react';
+import { getCountryFlag } from '../data/locationsData';
+import {
+  DomeTileIcon,
+  GoldOrnamentDivider,
+  LanternTileIcon,
+  NextPrayerDomeArt,
+} from './IslamicOrnaments';
 import {
   BookmarkItem,
   CompanionMode,
@@ -44,17 +55,35 @@ const GEOMETRIC_IMG = geometricDetailImg;
 
 const PRAYER_ORDER: PrayerName[] = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 
-const LiveCountdown: React.FC<{ prayerTimes: PrayerTimesResult }> = ({ prayerTimes }) => {
+const LiveCountdownTiles: React.FC<{ prayerTimes: PrayerTimesResult }> = ({ prayerTimes }) => {
   const [tick, setTick] = useState<Date>(() => new Date());
   useEffect(() => {
     const id = window.setInterval(() => setTick(new Date()), 1000);
     return () => window.clearInterval(id);
   }, []);
   const next = getNextPrayer(prayerTimes, tick);
+  const totalSec = Math.max(0, Math.floor(next.remainingMs / 1000));
+  const hrs = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+  const mins = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+  const secs = String(totalSec % 60).padStart(2, '0');
+
   return (
-    <p className="font-mono-num text-3xl sm:text-4xl font-medium tracking-tight tabular-nums">
-      {formatCountdown(next.remainingMs)}
-    </p>
+    <div className="flex items-center gap-2 sm:gap-3 shrink-0" aria-label={`Time left: ${formatCountdown(next.remainingMs)}`}>
+      {([
+        [hrs, 'Hours'],
+        [mins, 'Minutes'],
+        [secs, 'Seconds'],
+      ] as const).map(([val, label]) => (
+        <div key={label} className="flex flex-col items-center gap-1">
+          <div className="gold-tile min-w-[50px] sm:min-w-[60px] h-[50px] sm:h-[58px] rounded-xl flex items-center justify-center font-mono-num text-2xl sm:text-[28px] font-semibold leading-none tabular-nums">
+            {val}
+          </div>
+          <span className="text-[10px] sm:text-xs font-medium text-[#F5ECD6]/90 tracking-wide">
+            {label}
+          </span>
+        </div>
+      ))}
+    </div>
   );
 };
 
@@ -73,6 +102,7 @@ interface TodayViewProps {
   onAskAi: (prompt: string, mode: CompanionMode) => void;
   onTestAzan: (prayerName?: PrayerName) => void;
   onOpenSettings: () => void;
+  onOpenHub?: (section: 'dashboard' | 'hadith' | 'hijri' | 'tracker' | 'quiz' | 'arabic' | 'admin') => void;
 }
 
 export const TodayView: React.FC<TodayViewProps> = ({
@@ -90,6 +120,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   onAskAi,
   onTestAzan,
   onOpenSettings,
+  onOpenHub,
 }) => {
   const { location, manualTimes, timeOffsets } = preferences;
   const azanPrefs = resolveAzanPreferences(preferences.azan);
@@ -217,81 +248,166 @@ export const TodayView: React.FC<TodayViewProps> = ({
   };
 
   return (
-    <div className="animate-fade-in space-y-10">
-      {/* Hero Banner */}
-      <section className="relative overflow-hidden rounded-3xl min-h-[300px] sm:min-h-[360px] flex flex-col justify-end bg-[#102622]">
+    <div className="animate-fade-in space-y-6 sm:space-y-8">
+      {/* Royal Emerald & Gold Hero Banner */}
+      <section className="relative overflow-hidden rounded-[26px] border-[1.5px] border-[#E4B84D]/75 shadow-[0_14px_34px_rgba(4,38,25,0.22)] min-h-[300px] sm:min-h-[340px] flex flex-col justify-center bg-[#063927]">
         {!heroError ? (
           <img
             src={HERO_IMG}
             alt="Serene limestone mosque courtyard beside a still reflecting pool at dawn"
             referrerPolicy="no-referrer"
             onError={() => setHeroError(true)}
-            className="absolute inset-0 h-full w-full object-cover"
+            className="absolute inset-0 h-full w-full object-cover object-center"
           />
         ) : (
-          <div className="absolute inset-0 bg-gradient-to-br from-[#0F5149] via-[#133832] to-[#0D1A17]" />
+          <div className="absolute inset-0 bg-gradient-to-br from-[#073E2B] via-[#0B4D35] to-[#04281B]" />
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0A1815]/90 via-[#0A1815]/48 to-[#0A1815]/20" />
+        {/* Rich emerald gradient scrim flowing from left so headline reads crisp & golden */}
+        <div className="absolute inset-0 bg-gradient-to-r from-[#042C1E]/95 via-[#063B28]/78 to-[#063B28]/18" />
+        <div className="royal-lattice-overlay pointer-events-none absolute inset-y-0 left-0 w-1/2 opacity-75" aria-hidden="true" />
 
-        <div className="relative z-10 p-6 sm:p-10 lg:p-12 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
-          <div className="max-w-xl space-y-3">
-            <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-white/80">
+        <div className="relative z-10 p-5 sm:p-9 lg:p-11 flex flex-col justify-center max-w-xl space-y-3.5">
+          {/* Date & Location */}
+          <div className="space-y-1.5 text-xs sm:text-sm text-[#F5EBD2]">
+            <div className="flex flex-wrap items-center gap-2">
+              <Calendar className="w-3.5 h-3.5 text-[#F2D174] shrink-0" />
               <span>{hijriDate}</span>
-              <span aria-hidden="true">·</span>
+              <span aria-hidden="true" className="text-[#E8BF55]/70">·</span>
               <span>{gregorianDate}</span>
-              <span aria-hidden="true">·</span>
-              <button
-                type="button"
-                onClick={() => setShowLocationPicker((v) => !v)}
-                className="inline-flex items-center gap-1 hover:text-white underline-offset-4 hover:underline transition-colors"
-              >
-                <MapPin className="w-3.5 h-3.5" />
-                {location.name}, {location.country}
-              </button>
             </div>
-            <h1 className="font-display text-3xl sm:text-5xl font-semibold text-white tracking-tight leading-[1.1] text-balance">
-              Peace be upon you. Read, reflect, and pray with calm clarity.
-            </h1>
-            <div className="pt-2 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => onNavigate('prayers')}
-                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-white text-[#0F3D36] text-sm font-semibold hover:bg-[#EFF2F0] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
-              >
-                <BookOpen className="w-4 h-4" />
-                Read Written Prayers
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('ask')}
-                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-white/15 text-white border border-white/25 backdrop-blur-xs text-sm font-medium hover:bg-white/25 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
-              >
-                <MessageCircle className="w-4 h-4" />
-                Ask AI Companion
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setShowLocationPicker((v) => !v)}
+              className="inline-flex items-center gap-1.5 hover:text-[#FBE69B] transition-colors cursor-pointer"
+            >
+              <MapPin className="w-3.5 h-3.5 text-[#F2D174] shrink-0" />
+              <span className="font-medium">
+                {location.name}, {location.country} {getCountryFlag(location.country)}
+              </span>
+            </button>
           </div>
 
-          <div className="lg:text-right text-white shrink-0 space-y-1">
-            <p className="text-xs text-white/75">
-              Next prayer · {nextPrayer.name} at {formatTime(nextPrayer.time)}
-            </p>
-            <LiveCountdown prayerTimes={prayerTimes} />
-            <p className="text-xs text-white/70 tabular-nums">
-              {completedCount} of 5 prayers logged today
-            </p>
+          <GoldOrnamentDivider className="w-56 sm:w-64" />
+
+          {/* Headline */}
+          <h1 className="font-display text-[32px] sm:text-5xl font-semibold text-[#FFFDF7] tracking-tight leading-[1.08] text-balance drop-shadow-sm">
+            Peace be upon you.{' '}
+            <span className="block italic text-[#F8DF8A] font-medium mt-0.5">
+              Read, reflect, and pray with calm clarity.
+            </span>
+          </h1>
+
+          {/* Signature Buttons */}
+          <div className="pt-2 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 max-w-sm sm:max-w-none">
+            <button
+              type="button"
+              onClick={() => onNavigate('prayers')}
+              className="active-press gold-btn min-h-[46px] px-5 py-2.5 rounded-full text-sm font-semibold inline-flex items-center justify-between sm:justify-center gap-2.5 whitespace-nowrap cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2">
+                <BookOpen className="w-4 h-4 shrink-0" />
+                Read Written Prayers
+              </span>
+              <ChevronRight className="w-4 h-4 shrink-0" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('ask')}
+              className="active-press emerald-outline-btn min-h-[46px] px-5 py-2.5 rounded-full text-sm font-medium inline-flex items-center justify-between sm:justify-center gap-2.5 whitespace-nowrap cursor-pointer backdrop-blur-xs"
+            >
+              <span className="inline-flex items-center gap-2">
+                <MessageCircle className="w-4 h-4 text-[#F2D174] shrink-0" />
+                Ask AI Companion
+              </span>
+              <ChevronRight className="w-4 h-4 text-[#F2D174] shrink-0" />
+            </button>
           </div>
         </div>
+      </section>
+
+      {/* Next Prayer Royal Emerald Countdown Banner */}
+      <section className="royal-emerald-card relative overflow-hidden rounded-[22px] px-4 py-4 sm:px-6 sm:py-5 text-[#FFFDF7]">
+        <div className="royal-lattice-overlay pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
+        <div className="relative flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-3 sm:gap-5 w-full sm:w-auto justify-center sm:justify-start">
+            <NextPrayerDomeArt className="w-24 h-20 sm:w-32 sm:h-24 shrink-0 hidden xs:block sm:block" />
+            <div className="text-center sm:text-left space-y-0.5">
+              <p className="text-xs sm:text-sm font-medium text-[#EFE6CF]/90">Next Prayer</p>
+              <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#FFFDF7] leading-none">
+                {nextPrayer.name}
+              </h2>
+              <p className="text-xs sm:text-sm font-medium text-[#F5DB84] inline-flex items-center gap-1.5 pt-1">
+                <Clock className="w-3.5 h-3.5 shrink-0" />
+                At {formatTime(nextPrayer.time)}
+              </p>
+            </div>
+          </div>
+
+          <span aria-hidden="true" className="hidden sm:block w-px h-16 bg-gradient-to-b from-transparent via-[#E8BF55]/75 to-transparent" />
+
+          <LiveCountdownTiles prayerTimes={prayerTimes} />
+        </div>
+      </section>
+
+      {/* 6 Signature Quick Access Tiles */}
+      <section
+        aria-label="Quick Islamic tools"
+        className="grid grid-cols-3 sm:grid-cols-6 gap-2.5 sm:gap-3.5"
+      >
+        {([
+          {
+            label: 'Quran',
+            icon: <BookOpen className="w-7 h-7 text-[#073F2C] dark:text-[#F6DC84]" strokeWidth={2} />,
+            onClick: () => onNavigate('quran'),
+          },
+          {
+            label: 'Prayers',
+            icon: <DomeTileIcon className="w-7 h-7 text-[#073F2C] dark:text-[#F6DC84]" />,
+            onClick: () => onNavigate('prayers'),
+          },
+          {
+            label: 'Duas',
+            icon: <CircleDot className="w-7 h-7 text-[#073F2C] dark:text-[#F6DC84]" strokeWidth={2} />,
+            onClick: () => onNavigate('duas'),
+          },
+          {
+            label: 'Hijri Calendar',
+            icon: <Calendar className="w-7 h-7 text-[#073F2C] dark:text-[#F6DC84]" strokeWidth={2} />,
+            onClick: () => (onOpenHub ? onOpenHub('hijri') : onNavigate('hub')),
+          },
+          {
+            label: 'Bayanat',
+            icon: <LanternTileIcon className="w-7 h-7 text-[#073F2C] dark:text-[#F6DC84]" />,
+            onClick: () => onNavigate('bayanat'),
+          },
+          {
+            label: 'Naat',
+            icon: <Music className="w-7 h-7 text-[#073F2C] dark:text-[#F6DC84]" strokeWidth={2.2} />,
+            onClick: () => onNavigate('naat'),
+          },
+        ] as const).map((tile) => (
+          <button
+            key={tile.label}
+            type="button"
+            onClick={tile.onClick}
+            className="active-press royal-ivory-card rounded-2xl px-2 py-3.5 sm:py-4 flex flex-col items-center justify-center gap-1.5 text-center hover:border-[#D4A43C] transition-colors cursor-pointer min-h-[86px] sm:min-h-[96px]"
+          >
+            {tile.icon}
+            <span className="text-[11px] sm:text-xs font-semibold text-[#0B3526] dark:text-[#F6EEDB] leading-tight">
+              {tile.label}
+            </span>
+          </button>
+        ))}
       </section>
 
       {/* Daily 5 Prayers Row */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+            <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#0B3526] dark:text-[#F6DC84]">
               Today’s Prayers
             </h2>
-            <p className="text-sm text-[#56635F] dark:text-[#98A6A1]">
+            <p className="text-sm text-[#526258] dark:text-[#A6B9AF]">
               Tap any prayer to mark it completed, or adjust times to match your local masjid.
             </p>
           </div>
@@ -301,8 +417,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
               onClick={() => onSetAllPrayers(!allPrayersDone)}
               className={`active-press min-h-[38px] px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 allPrayersDone
-                  ? 'bg-[#EFF2F0] dark:bg-[#1B2724] text-[#32403C] dark:text-[#CFD7D4] border border-black/10 dark:border-white/15'
-                  : 'bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412]'
+                  ? 'bg-[#F1E8D3] dark:bg-[#0F3125] text-[#234135] dark:text-[#E5DEC9] border border-[#C9962F]/28 dark:border-[#E6BD58]/25'
+                  : 'bg-[#073F2C] hover:bg-[#052E20] dark:bg-[#E6BD58] dark:hover:bg-[#F6DC84] text-white dark:text-[#041710]'
               }`}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
@@ -312,7 +428,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               <button
                 type="button"
                 onClick={handleResetAllTimes}
-                className="min-h-[38px] px-3 rounded-lg text-xs font-medium text-[#56635F] dark:text-[#98A6A1] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                className="min-h-[38px] px-3 rounded-lg text-xs font-medium text-[#526258] dark:text-[#A6B9AF] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Reset all
@@ -321,7 +437,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <button
               type="button"
               onClick={onOpenSettings}
-              className="min-h-[38px] px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer bg-[#E7F0EE] dark:bg-[#5FA89A]/15 text-[#0F5149] dark:text-[#74B8AB] hover:bg-[#D7E6E2] dark:hover:bg-[#5FA89A]/25"
+              className="min-h-[38px] px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer bg-[#E6EFE9] dark:bg-[#E6BD58]/15 text-[#073F2C] dark:text-[#F6DC84] hover:bg-[#D8E6DD] dark:hover:bg-[#E6BD58]/25"
             >
               <Settings className="w-3.5 h-3.5" />
               Settings
@@ -335,8 +451,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
               }}
               className={`min-h-[38px] px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 showAzanPanel
-                  ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412]'
-                  : 'bg-[#E7F0EE] dark:bg-[#5FA89A]/15 text-[#0F5149] dark:text-[#74B8AB]'
+                  ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710]'
+                  : 'bg-[#E6EFE9] dark:bg-[#E6BD58]/15 text-[#073F2C] dark:text-[#F6DC84]'
               }`}
             >
               <BellRing className="w-3.5 h-3.5" />
@@ -345,7 +461,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('qibla')}
-              className="text-sm font-medium text-[#0F5149] dark:text-[#74B8AB] hover:underline underline-offset-4 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+              className="text-sm font-medium text-[#073F2C] dark:text-[#F6DC84] hover:underline underline-offset-4 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
             >
               Qibla
               <ArrowRight className="w-4 h-4" />
@@ -355,16 +471,16 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
         {/* Daily Prayer Progress Bar */}
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-xs text-[#56635F] dark:text-[#98A6A1]">
+          <div className="flex items-center justify-between text-xs text-[#526258] dark:text-[#A6B9AF]">
             <span className="font-medium">
               {allPrayersDone ? 'MashaAllah — all 5 prayers completed today!' : `${completedCount} of 5 prayers done`}
             </span>
-            <span className="font-mono-num text-[#0F5149] dark:text-[#74B8AB] font-medium">
+            <span className="font-mono-num text-[#073F2C] dark:text-[#F6DC84] font-medium">
               {prayerProgressPct}%
             </span>
           </div>
           <div
-            className="h-2 w-full rounded-full bg-[#EFF2F0] dark:bg-[#1B2724] overflow-hidden"
+            className="h-2 w-full rounded-full bg-[#F1E8D3] dark:bg-[#0F3125] overflow-hidden"
             role="progressbar"
             aria-valuenow={completedCount}
             aria-valuemin={0}
@@ -372,7 +488,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             aria-label="Today's prayer progress"
           >
             <div
-              className="h-full rounded-full bg-[#0F5149] dark:bg-[#5FA89A] transition-all duration-300"
+              className="h-full rounded-full bg-[#073F2C] dark:bg-[#E6BD58] transition-all duration-300"
               style={{ width: `${prayerProgressPct}%` }}
             />
           </div>
@@ -387,15 +503,15 @@ export const TodayView: React.FC<TodayViewProps> = ({
         )}
 
         {showLocationPicker && (
-          <div className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] p-4 space-y-2.5">
+          <div className="bg-[#FFFDF7] dark:bg-[#09241B] rounded-2xl border border-[#C9962F]/25 dark:border-[#E6BD58]/22 p-4 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-[#56635F] dark:text-[#98A6A1]">
-                Choose your city across all Muslim countries &amp; Pakistan
+              <span className="text-xs font-medium text-[#526258] dark:text-[#A6B9AF]">
+                Choose your city across all 251 countries &amp; territories worldwide
               </span>
               <button
                 type="button"
                 onClick={() => setShowLocationPicker(false)}
-                className="text-xs font-medium text-[#0F5149] dark:text-[#74B8AB] hover:underline"
+                className="text-xs font-medium text-[#073F2C] dark:text-[#F6DC84] hover:underline"
               >
                 Done
               </button>
@@ -421,8 +537,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
         )}
 
         {editingTimes && (
-          <div className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#56635F] dark:text-[#98A6A1]">
+          <div className="bg-[#FFFDF7] dark:bg-[#09241B] rounded-2xl border border-[#C9962F]/25 dark:border-[#E6BD58]/22 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#526258] dark:text-[#A6B9AF]">
               Shift all prayers
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -431,7 +547,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   key={delta}
                   type="button"
                   onClick={() => handleNudgeAllMinutes(delta)}
-                  className="min-h-[34px] px-3 rounded-lg border border-black/10 dark:border-white/15 bg-[#F6F7F5] dark:bg-[#0D1412] text-xs font-mono-num text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#E7F0EE] dark:hover:bg-[#5FA89A]/15 hover:text-[#0F5149] dark:hover:text-[#74B8AB] transition-colors whitespace-nowrap shrink-0"
+                  className="min-h-[34px] px-3 rounded-lg border border-[#C9962F]/28 dark:border-[#E6BD58]/25 bg-[#F8F2E4] dark:bg-[#041710] text-xs font-mono-num text-[#0F2B21] dark:text-[#F7F1E2] hover:bg-[#E6EFE9] dark:hover:bg-[#E6BD58]/15 hover:text-[#073F2C] dark:hover:text-[#F6DC84] transition-colors whitespace-nowrap shrink-0"
                 >
                   {delta > 0 ? `+${delta}m` : `${delta}m`}
                 </button>
@@ -452,10 +568,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
               return (
                 <div
                   key={name}
-                  className="p-4 rounded-2xl border bg-white dark:bg-[#141E1B] border-black/[0.1] dark:border-white/[0.14] flex flex-col gap-3"
+                  className="p-4 rounded-2xl border bg-[#FFFDF7] dark:bg-[#09241B] border-[#C9962F]/30 dark:border-[#E6BD58]/28 flex flex-col gap-3"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+                    <span className="text-sm font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
                       {name}
                     </span>
                     {isCustomized && (
@@ -463,7 +579,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                         type="button"
                         onClick={() => handleResetPrayerTime(name)}
                         aria-label={`Reset ${name} time`}
-                        className="min-h-[28px] min-w-[28px] flex items-center justify-center rounded-md text-[#56635F] dark:text-[#98A6A1] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724]"
+                        className="min-h-[28px] min-w-[28px] flex items-center justify-center rounded-md text-[#526258] dark:text-[#A6B9AF] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125]"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                       </button>
@@ -474,34 +590,34 @@ export const TodayView: React.FC<TodayViewProps> = ({
                     value={toTimeInputValue(prayerTimes[name])}
                     onChange={(e) => handleSetManualTime(name, e.target.value)}
                     aria-label={`${name} time`}
-                    className="w-full min-h-[38px] px-2.5 rounded-lg bg-[#F6F7F5] dark:bg-[#0D1412] border border-black/15 dark:border-white/20 text-sm font-mono-num text-[#17211E] dark:text-[#ECF0EE] focus:outline-none focus:ring-2 focus:ring-[#0F5149]/35"
+                    className="w-full min-h-[38px] px-2.5 rounded-lg bg-[#F8F2E4] dark:bg-[#041710] border border-[#C9962F]/35 dark:border-[#E6BD58]/32 text-sm font-mono-num text-[#0F2B21] dark:text-[#F7F1E2] focus:outline-none focus:ring-2 focus:ring-[#073F2C]/35"
                   />
                   <div className="grid grid-cols-2 gap-1.5">
                     <button
                       type="button"
                       onClick={() => handleNudgeMinutes(name, -30)}
-                      className="min-h-[32px] rounded-lg border border-black/10 dark:border-white/15 text-xs font-mono-num text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724]"
+                      className="min-h-[32px] rounded-lg border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs font-mono-num text-[#0F2B21] dark:text-[#F7F1E2] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125]"
                     >
                       -30m
                     </button>
                     <button
                       type="button"
                       onClick={() => handleNudgeMinutes(name, 30)}
-                      className="min-h-[32px] rounded-lg border border-black/10 dark:border-white/15 text-xs font-mono-num text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724]"
+                      className="min-h-[32px] rounded-lg border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs font-mono-num text-[#0F2B21] dark:text-[#F7F1E2] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125]"
                     >
                       +30m
                     </button>
                     <button
                       type="button"
                       onClick={() => handleNudgeMinutes(name, -1)}
-                      className="min-h-[32px] rounded-lg border border-black/10 dark:border-white/15 text-xs font-mono-num text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724]"
+                      className="min-h-[32px] rounded-lg border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs font-mono-num text-[#0F2B21] dark:text-[#F7F1E2] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125]"
                     >
                       -1m
                     </button>
                     <button
                       type="button"
                       onClick={() => handleNudgeMinutes(name, 1)}
-                      className="min-h-[32px] rounded-lg border border-black/10 dark:border-white/15 text-xs font-mono-num text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724]"
+                      className="min-h-[32px] rounded-lg border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs font-mono-num text-[#0F2B21] dark:text-[#F7F1E2] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125]"
                     >
                       +1m
                     </button>
@@ -517,27 +633,27 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 onClick={() => onTogglePrayer(name)}
                 className={`min-h-[96px] p-4 rounded-2xl border text-left flex flex-col justify-between transition-colors ${
                   done
-                    ? 'bg-[#E7F0EE] dark:bg-[#5FA89A]/15 border-[#0F5149]/30 dark:border-[#5FA89A]/40'
+                    ? 'bg-[#E6EFE9] dark:bg-[#E6BD58]/15 border-[#073F2C]/30 dark:border-[#E6BD58]/40'
                     : isNext
-                      ? 'bg-white dark:bg-[#141E1B] border-[#0F5149] dark:border-[#5FA89A]'
-                      : 'bg-white dark:bg-[#141E1B] border-black/[0.08] dark:border-white/[0.1] hover:border-black/20 dark:hover:border-white/25'
+                      ? 'bg-[#FFFDF7] dark:bg-[#09241B] border-[#073F2C] dark:border-[#E6BD58]'
+                      : 'bg-[#FFFDF7] dark:bg-[#09241B] border-[#C9962F]/25 dark:border-[#E6BD58]/22 hover:border-black/20 dark:hover:border-white/25'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+                  <span className="text-sm font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
                     {name}
                   </span>
                   {done ? (
-                    <CheckCircle2 className="w-4 h-4 text-[#0F5149] dark:text-[#74B8AB] shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-[#073F2C] dark:text-[#F6DC84] shrink-0" />
                   ) : (
-                    <Circle className="w-4 h-4 text-[#56635F]/50 dark:text-[#98A6A1]/50 shrink-0" />
+                    <Circle className="w-4 h-4 text-[#526258]/50 dark:text-[#A6B9AF]/50 shrink-0" />
                   )}
                 </div>
                 <div>
-                  <p className="font-mono-num text-lg font-medium text-[#17211E] dark:text-[#ECF0EE] tabular-nums">
+                  <p className="font-mono-num text-lg font-medium text-[#0F2B21] dark:text-[#F7F1E2] tabular-nums">
                     {formatTime(prayerTimes[name])}
                   </p>
-                  <p className="text-xs text-[#56635F] dark:text-[#98A6A1]">
+                  <p className="text-xs text-[#526258] dark:text-[#A6B9AF]">
                     {done ? 'Completed' : isNext ? 'Upcoming' : 'Mark prayed'}
                   </p>
                 </div>
@@ -548,13 +664,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
       </section>
 
       {/* Daily Dua Reminder */}
-      <section className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] p-5 sm:p-6 space-y-3">
+      <section className="bg-[#FFFDF7] dark:bg-[#09241B] rounded-2xl border border-[#C9962F]/25 dark:border-[#E6BD58]/22 p-5 sm:p-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-xs font-medium text-[#967232] dark:text-[#C9A45C]">
+            <p className="text-xs font-medium text-[#8E6312] dark:text-[#E6BD58]">
               Daily Reminder · {dailyDua.category}
             </p>
-            <h2 className="font-display text-2xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+            <h2 className="font-display text-2xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
               {dailyDua.title}
             </h2>
           </div>
@@ -562,7 +678,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <button
               type="button"
               onClick={onOpenSettings}
-              className="active-press min-h-[36px] px-3 rounded-lg bg-[#E7F0EE] dark:bg-[#5FA89A]/15 text-[#0F5149] dark:text-[#74B8AB] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              className="active-press min-h-[36px] px-3 rounded-lg bg-[#E6EFE9] dark:bg-[#E6BD58]/15 text-[#073F2C] dark:text-[#F6DC84] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <BellRing className="w-3.5 h-3.5" />
               Reminder settings
@@ -580,30 +696,30 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   source: dailyDua.source,
                 })
               }
-              className="active-press min-h-[36px] px-3 rounded-lg border border-black/10 dark:border-white/15 text-xs font-medium text-[#56635F] dark:text-[#98A6A1] inline-flex items-center gap-1.5 cursor-pointer"
+              className="active-press min-h-[36px] px-3 rounded-lg border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs font-medium text-[#526258] dark:text-[#A6B9AF] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Bookmark
                 className={`w-3.5 h-3.5 ${
-                  dailyDuaSaved ? 'fill-[#967232] text-[#967232] dark:fill-[#C9A45C] dark:text-[#C9A45C]' : ''
+                  dailyDuaSaved ? 'fill-[#8E6312] text-[#8E6312] dark:fill-[#E6BD58] dark:text-[#E6BD58]' : ''
                 }`}
               />
               {dailyDuaSaved ? 'Saved' : 'Save'}
             </button>
           </div>
         </div>
-        <p dir="rtl" className="font-arabic text-right text-2xl sm:text-3xl leading-[2.1] text-[#17211E] dark:text-[#ECF0EE]">
+        <p dir="rtl" className="font-arabic text-right text-2xl sm:text-3xl leading-[2.1] text-[#0F2B21] dark:text-[#F7F1E2]">
           {dailyDua.arabic}
         </p>
-        <p className="text-xs italic text-[#0F5149] dark:text-[#74B8AB]">{dailyDua.transliteration}</p>
-        <p className="text-sm text-[#32403C] dark:text-[#CFD7D4] leading-relaxed">
-          “{dailyDua.translation}” <span className="text-xs text-[#56635F] dark:text-[#98A6A1]">— {dailyDua.source}</span>
+        <p className="text-xs italic text-[#073F2C] dark:text-[#F6DC84]">{dailyDua.transliteration}</p>
+        <p className="text-sm text-[#234135] dark:text-[#E5DEC9] leading-relaxed">
+          “{dailyDua.translation}” <span className="text-xs text-[#526258] dark:text-[#A6B9AF]">— {dailyDua.source}</span>
         </p>
       </section>
 
       {/* Verse of the Day Split + Written Salah Preview */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Verse of the Day */}
-        <article className="lg:col-span-7 bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] overflow-hidden flex flex-col">
+        <article className="lg:col-span-7 bg-[#FFFDF7] dark:bg-[#09241B] rounded-2xl border border-[#C9962F]/25 dark:border-[#E6BD58]/22 overflow-hidden flex flex-col">
           <div className="relative h-48 sm:h-56 overflow-hidden bg-[#1D2D28]">
             {!quranError ? (
               <img
@@ -614,7 +730,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 className="w-full h-full object-cover"
               />
             ) : (
-              <div className="w-full h-full bg-gradient-to-br from-[#0F5149]/80 to-[#182924]" />
+              <div className="w-full h-full bg-gradient-to-br from-[#073F2C]/80 to-[#182924]" />
             )}
             <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
             <div className="absolute bottom-4 left-6 right-6 flex items-center justify-between text-white text-xs">
@@ -629,23 +745,23 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <div className="space-y-4">
               <p
                 dir="rtl"
-                className="font-arabic text-right text-3xl sm:text-[34px] text-[#17211E] dark:text-[#ECF0EE] leading-[2.2]"
+                className="font-arabic text-right text-3xl sm:text-[34px] text-[#0F2B21] dark:text-[#F7F1E2] leading-[2.2]"
               >
                 {dailyVerse.arabic}
               </p>
-              <p className="text-sm italic text-[#0F5149] dark:text-[#74B8AB]">
+              <p className="text-sm italic text-[#073F2C] dark:text-[#F6DC84]">
                 {dailyVerse.transliteration}
               </p>
-              <p className="text-[16px] leading-relaxed text-[#2A3531] dark:text-[#DCE3E0]">
+              <p className="text-[16px] leading-relaxed text-[#1D392E] dark:text-[#EFE8D5]">
                 “{dailyVerse.translation}”
               </p>
 
               {reflection && (
-                <div className="pt-4 border-t border-black/[0.08] dark:border-white/[0.1] space-y-2">
-                  <p className="text-xs font-medium text-[#0F5149] dark:text-[#74B8AB]">
+                <div className="pt-4 border-t border-[#C9962F]/25 dark:border-[#E6BD58]/22 space-y-2">
+                  <p className="text-xs font-medium text-[#073F2C] dark:text-[#F6DC84]">
                     AI Reflection
                   </p>
-                  <p className="text-sm leading-relaxed text-[#32403C] dark:text-[#CFD7D4] whitespace-pre-line">
+                  <p className="text-sm leading-relaxed text-[#234135] dark:text-[#E5DEC9] whitespace-pre-line">
                     {reflection}
                   </p>
                 </div>
@@ -661,7 +777,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 type="button"
                 onClick={handleGenerateReflection}
                 disabled={reflectLoading}
-                className="min-h-[40px] px-4 py-2 rounded-lg bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412] text-xs font-semibold transition-colors disabled:opacity-60 whitespace-nowrap shrink-0"
+                className="min-h-[40px] px-4 py-2 rounded-lg bg-[#073F2C] hover:bg-[#052E20] dark:bg-[#E6BD58] dark:hover:bg-[#F6DC84] text-white dark:text-[#041710] text-xs font-semibold transition-colors disabled:opacity-60 whitespace-nowrap shrink-0"
               >
                 {reflectLoading ? 'Reflecting…' : reflection ? 'Refresh Reflection' : 'Reflect with AI'}
               </button>
@@ -673,7 +789,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                     'quran'
                   )
                 }
-                className="min-h-[40px] px-4 py-2 rounded-lg border border-black/10 dark:border-white/15 text-xs font-medium text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] transition-colors whitespace-nowrap shrink-0"
+                className="min-h-[40px] px-4 py-2 rounded-lg border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs font-medium text-[#0F2B21] dark:text-[#F7F1E2] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125] transition-colors whitespace-nowrap shrink-0"
               >
                 Discuss in chat
               </button>
@@ -691,11 +807,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   })
                 }
                 aria-label={verseSaved ? 'Remove verse bookmark' : 'Bookmark verse'}
-                className="min-h-[40px] px-3 py-2 rounded-lg text-xs font-medium text-[#56635F] dark:text-[#98A6A1] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] inline-flex items-center gap-1.5 transition-colors ml-auto whitespace-nowrap shrink-0"
+                className="min-h-[40px] px-3 py-2 rounded-lg text-xs font-medium text-[#526258] dark:text-[#A6B9AF] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125] inline-flex items-center gap-1.5 transition-colors ml-auto whitespace-nowrap shrink-0"
               >
                 <Bookmark
                   className={`w-4 h-4 ${
-                    verseSaved ? 'fill-[#967232] text-[#967232] dark:fill-[#C9A45C] dark:text-[#C9A45C]' : ''
+                    verseSaved ? 'fill-[#8E6312] text-[#8E6312] dark:fill-[#E6BD58] dark:text-[#E6BD58]' : ''
                   }`}
                 />
                 {verseSaved ? 'Saved' : 'Save'}
@@ -705,8 +821,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
         </article>
 
         {/* Written Salah Quick Reader */}
-        <article className="lg:col-span-5 bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] overflow-hidden flex flex-col">
-          <div className="relative h-48 sm:h-56 overflow-hidden bg-[#102622]">
+        <article className="lg:col-span-5 bg-[#FFFDF7] dark:bg-[#09241B] rounded-2xl border border-[#C9962F]/25 dark:border-[#E6BD58]/22 overflow-hidden flex flex-col">
+          <div className="relative h-48 sm:h-56 overflow-hidden bg-[#063927]">
             {!geoError ? (
               <img
                 src={GEOMETRIC_IMG}
@@ -716,7 +832,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 className="w-full h-full object-cover"
               />
             ) : (
-              <div className="w-full h-full bg-gradient-to-br from-[#0F5149] to-[#1A2F2A]" />
+              <div className="w-full h-full bg-gradient-to-br from-[#073F2C] to-[#1A2F2A]" />
             )}
             <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent" />
             <div className="absolute bottom-4 left-6 right-6 text-white">
@@ -726,18 +842,18 @@ export const TodayView: React.FC<TodayViewProps> = ({
           </div>
 
           <div className="p-6 sm:p-8 flex-1 flex flex-col justify-between gap-5">
-            <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+            <div className="divide-y divide-[#C9962F]/18 dark:divide-[#E6BD58]/18">
               {SALAH_STEPS.slice(0, 5).map((step) => (
                 <div key={step.id} className="py-2.5 flex items-center justify-between gap-3">
                   <div className="flex items-baseline gap-3 min-w-0">
-                    <span className="font-mono-num text-xs text-[#0F5149] dark:text-[#74B8AB] shrink-0">
+                    <span className="font-mono-num text-xs text-[#073F2C] dark:text-[#F6DC84] shrink-0">
                       {step.stepNumber}
                     </span>
-                    <span className="text-sm font-medium text-[#17211E] dark:text-[#ECF0EE] truncate">
+                    <span className="text-sm font-medium text-[#0F2B21] dark:text-[#F7F1E2] truncate">
                       {step.title}
                     </span>
                   </div>
-                  <span className="text-xs text-[#56635F] dark:text-[#98A6A1] whitespace-nowrap shrink-0">
+                  <span className="text-xs text-[#526258] dark:text-[#A6B9AF] whitespace-nowrap shrink-0">
                     {step.posture.split(' ')[0]}
                   </span>
                 </div>
@@ -748,7 +864,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('prayers')}
-                className="min-h-[42px] px-5 py-2.5 rounded-xl bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412] text-xs font-semibold transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+                className="min-h-[42px] px-5 py-2.5 rounded-xl bg-[#073F2C] hover:bg-[#052E20] dark:bg-[#E6BD58] dark:hover:bg-[#F6DC84] text-white dark:text-[#041710] text-xs font-semibold transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
               >
                 Open Full Written Prayers
                 <ArrowRight className="w-4 h-4" />
@@ -756,7 +872,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('saved')}
-                className="text-xs font-medium text-[#56635F] dark:text-[#98A6A1] hover:text-[#17211E] dark:hover:text-[#ECF0EE] whitespace-nowrap shrink-0"
+                className="text-xs font-medium text-[#526258] dark:text-[#A6B9AF] hover:text-[#0F2B21] dark:hover:text-[#F7F1E2] whitespace-nowrap shrink-0"
               >
                 Saved ({bookmarks.length})
               </button>
@@ -766,18 +882,18 @@ export const TodayView: React.FC<TodayViewProps> = ({
       </section>
 
       {/* Secondary Quick Links Row */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 border-t border-black/[0.08] dark:border-white/[0.1] pt-8">
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 border-t border-[#C9962F]/25 dark:border-[#E6BD58]/22 pt-8">
         <button
           type="button"
           onClick={() => onNavigate('quran')}
           className="text-left group space-y-1.5"
         >
-          <p className="text-xs text-[#0F5149] dark:text-[#74B8AB] font-medium">Quran &amp; Audio</p>
-          <h3 className="font-display text-2xl font-semibold text-[#17211E] dark:text-[#ECF0EE] group-hover:text-[#0F5149] dark:group-hover:text-[#74B8AB] transition-colors flex items-center gap-2">
+          <p className="text-xs text-[#073F2C] dark:text-[#F6DC84] font-medium">Quran &amp; Audio</p>
+          <h3 className="font-display text-2xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2] group-hover:text-[#073F2C] dark:group-hover:text-[#F6DC84] transition-colors flex items-center gap-2">
             All 114 Surahs
             <ArrowRight className="w-4 h-4 opacity-60 group-hover:translate-x-0.5 transition-transform" />
           </h3>
-          <p className="text-sm text-[#56635F] dark:text-[#98A6A1]">
+          <p className="text-sm text-[#526258] dark:text-[#A6B9AF]">
             One-tap tilawat by Imam-e-Kaaba (Sudais, Al-Dosari, Al-Muaiqly, Shuraim), Alafasy, Al-Ghamdi, Al-Qatami &amp; Abdul Basit.
           </p>
         </button>
@@ -787,12 +903,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
           onClick={() => onNavigate('naat')}
           className="text-left group space-y-1.5"
         >
-          <p className="text-xs text-[#0F5149] dark:text-[#74B8AB] font-medium">Audio Recitation</p>
-          <h3 className="font-display text-2xl font-semibold text-[#17211E] dark:text-[#ECF0EE] group-hover:text-[#0F5149] dark:group-hover:text-[#74B8AB] transition-colors flex items-center gap-2">
+          <p className="text-xs text-[#073F2C] dark:text-[#F6DC84] font-medium">Audio Recitation</p>
+          <h3 className="font-display text-2xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2] group-hover:text-[#073F2C] dark:group-hover:text-[#F6DC84] transition-colors flex items-center gap-2">
             Naat &amp; Nasheed
             <ArrowRight className="w-4 h-4 opacity-60 group-hover:translate-x-0.5 transition-transform" />
           </h3>
-          <p className="text-sm text-[#56635F] dark:text-[#98A6A1]">
+          <p className="text-sm text-[#526258] dark:text-[#A6B9AF]">
             54 verified streams across 21 countries, including Ayatul Kursi, 13 Pashto Naats &amp; Main Banunga Hafiz-e-Quran audio.
           </p>
         </button>
@@ -802,12 +918,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
           onClick={() => onNavigate('duas')}
           className="text-left group space-y-1.5"
         >
-          <p className="text-xs text-[#0F5149] dark:text-[#74B8AB] font-medium">Duas & Adhkar</p>
-          <h3 className="font-display text-2xl font-semibold text-[#17211E] dark:text-[#ECF0EE] group-hover:text-[#0F5149] dark:group-hover:text-[#74B8AB] transition-colors flex items-center gap-2">
+          <p className="text-xs text-[#073F2C] dark:text-[#F6DC84] font-medium">Duas & Adhkar</p>
+          <h3 className="font-display text-2xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2] group-hover:text-[#073F2C] dark:group-hover:text-[#F6DC84] transition-colors flex items-center gap-2">
             Written supplications
             <ArrowRight className="w-4 h-4 opacity-60 group-hover:translate-x-0.5 transition-transform" />
           </h3>
-          <p className="text-sm text-[#56635F] dark:text-[#98A6A1]">
+          <p className="text-sm text-[#526258] dark:text-[#A6B9AF]">
             Authentic daily prayers for morning, anxiety, gratitude, parents, and travel—plus AI dua finder.
           </p>
         </button>
@@ -817,12 +933,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
           onClick={() => onNavigate('tasbih')}
           className="text-left group space-y-1.5"
         >
-          <p className="text-xs text-[#0F5149] dark:text-[#74B8AB] font-medium">Digital Tasbih</p>
-          <h3 className="font-display text-2xl font-semibold text-[#17211E] dark:text-[#ECF0EE] group-hover:text-[#0F5149] dark:group-hover:text-[#74B8AB] transition-colors flex items-center gap-2">
+          <p className="text-xs text-[#073F2C] dark:text-[#F6DC84] font-medium">Digital Tasbih</p>
+          <h3 className="font-display text-2xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2] group-hover:text-[#073F2C] dark:group-hover:text-[#F6DC84] transition-colors flex items-center gap-2">
             Calm dhikr counter
             <ArrowRight className="w-4 h-4 opacity-60 group-hover:translate-x-0.5 transition-transform" />
           </h3>
-          <p className="text-sm text-[#56635F] dark:text-[#98A6A1]">
+          <p className="text-sm text-[#526258] dark:text-[#A6B9AF]">
             Track SubhanAllah, Alhamdulillah, Allahu Akbar, and Salawat with quiet focus.
           </p>
         </button>
@@ -832,18 +948,59 @@ export const TodayView: React.FC<TodayViewProps> = ({
           onClick={() => onNavigate('qibla')}
           className="text-left group space-y-1.5"
         >
-          <p className="text-xs text-[#0F5149] dark:text-[#74B8AB] font-medium flex items-center gap-1.5">
+          <p className="text-xs text-[#073F2C] dark:text-[#F6DC84] font-medium flex items-center gap-1.5">
             <Compass className="w-3.5 h-3.5" />
             Qibla & Schedule
           </p>
-          <h3 className="font-display text-2xl font-semibold text-[#17211E] dark:text-[#ECF0EE] group-hover:text-[#0F5149] dark:group-hover:text-[#74B8AB] transition-colors flex items-center gap-2">
+          <h3 className="font-display text-2xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2] group-hover:text-[#073F2C] dark:group-hover:text-[#F6DC84] transition-colors flex items-center gap-2">
             Direction to Makkah
             <ArrowRight className="w-4 h-4 opacity-60 group-hover:translate-x-0.5 transition-transform" />
           </h3>
-          <p className="text-sm text-[#56635F] dark:text-[#98A6A1]">
+          <p className="text-sm text-[#526258] dark:text-[#A6B9AF]">
             Great-circle compass bearing, distance to the Kaaba, and customizable prayer methods.
           </p>
         </button>
+      </section>
+
+      {/* Islamic AI Hub: Learn, Track & Manage */}
+      <section className="rounded-3xl bg-[#FFFDF7] dark:bg-[#09241B] border border-[#C9962F]/25 dark:border-[#E6BD58]/22 p-6 sm:p-8 space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold text-[#8E6312] dark:text-[#E6BD58]">
+              Islamic AI Hub · Knowledge &amp; Personal Workspace
+            </p>
+            <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
+              Learn, track &amp; personalize your faith journey
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => (onOpenHub ? onOpenHub('dashboard') : onNavigate('hub'))}
+            className="min-h-[38px] px-4 rounded-xl bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            Open Full Hub
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {([
+            ['hadith', 'Authentic Hadith Library', 'Sahih al-Bukhari, Muslim, Tirmidhi & 40 Hadith with verified references.'],
+            ['hijri', 'Hijri Calendar', 'Umm al-Qura calendar with moon-sighting offset and key Islamic dates.'],
+            ['tracker', 'Quran Tracker & Bookmarks', 'Track all 114 Surahs, daily reading minutes, and saved verses.'],
+            ['quiz', 'Quizzes & Arabic Learning', 'Interactive Islamic quizzes, 28 Arabic letters & Quranic words.'],
+          ] as const).map(([sec, title, desc]) => (
+            <button
+              key={title}
+              type="button"
+              onClick={() => (onOpenHub ? onOpenHub(sec) : onNavigate('hub'))}
+              className="rounded-2xl bg-[#F8F2E4] dark:bg-[#041710] border border-[#C9962F]/22 dark:border-[#E6BD58]/20 hover:border-[#073F2C]/40 p-4 text-left space-y-1.5 transition-colors cursor-pointer"
+            >
+              <h3 className="text-sm font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">{title}</h3>
+              <p className="text-xs text-[#526258] dark:text-[#A6B9AF] leading-relaxed">{desc}</p>
+            </button>
+          ))}
+        </div>
       </section>
     </div>
   );

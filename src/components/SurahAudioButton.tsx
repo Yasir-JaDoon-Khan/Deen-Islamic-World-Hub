@@ -250,8 +250,8 @@ export const SurahAudioButton: React.FC<SurahAudioButtonProps> = ({
         onClick={handleToggle}
         className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
           isActive
-            ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412]'
-            : 'bg-[#E7F0EE] dark:bg-[#5FA89A]/15 text-[#0F5149] dark:text-[#74B8AB] hover:bg-[#D7E6E2] dark:hover:bg-[#5FA89A]/25'
+            ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710]'
+            : 'bg-[#E6EFE9] dark:bg-[#E6BD58]/15 text-[#073F2C] dark:text-[#F6DC84] hover:bg-[#D8E6DD] dark:hover:bg-[#E6BD58]/25'
         }`}
       >
         {isActive ? <Pause className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current" />}
@@ -260,7 +260,7 @@ export const SurahAudioButton: React.FC<SurahAudioButtonProps> = ({
 
       {isActive && (
         <div className="flex items-center gap-2.5 flex-1 min-w-[180px] max-w-xs">
-          <Volume2 className="w-3.5 h-3.5 text-[#0F5149] dark:text-[#74B8AB] shrink-0" />
+          <Volume2 className="w-3.5 h-3.5 text-[#073F2C] dark:text-[#F6DC84] shrink-0" />
           <input
             type="range"
             min={0}
@@ -269,9 +269,9 @@ export const SurahAudioButton: React.FC<SurahAudioButtonProps> = ({
             value={currentTime}
             onChange={handleSeek}
             aria-label={`Seek ${label}`}
-            className="flex-1 accent-[#0F5149] dark:accent-[#5FA89A] h-1.5 cursor-pointer"
+            className="flex-1 accent-[#073F2C] dark:accent-[#E6BD58] h-1.5 cursor-pointer"
           />
-          <span className="font-mono-num text-[11px] text-[#56635F] dark:text-[#98A6A1] tabular-nums shrink-0">
+          <span className="font-mono-num text-[11px] text-[#526258] dark:text-[#A6B9AF] tabular-nums shrink-0">
             {formatClock(currentTime)}
             {duration > 0 ? ` / ${formatClock(duration)}` : ''}
           </span>

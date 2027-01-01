@@ -286,18 +286,18 @@ export const UrduNaatView: React.FC = () => {
       />
 
       {/* Header */}
-      <div className="flex flex-col gap-3 border-b border-black/[0.08] dark:border-white/[0.1] pb-6 max-w-3xl">
-        <p className="text-xs font-medium text-[#0F5149] dark:text-[#74B8AB]">
+      <div className="flex flex-col gap-3 border-b border-[#C9962F]/25 dark:border-[#E6BD58]/22 pb-6 max-w-3xl">
+        <p className="text-xs font-medium text-[#073F2C] dark:text-[#F6DC84]">
           World Naat, Nasheed &amp; Hamd · {countryOptions.length} Countries &amp; Regions
         </p>
-        <h1 className="font-display text-3xl sm:text-5xl font-semibold tracking-tight text-[#17211E] dark:text-[#ECF0EE] text-balance">
+        <h1 className="font-display text-3xl sm:text-5xl font-semibold tracking-tight text-[#0F2B21] dark:text-[#F7F1E2] text-balance">
           Most famous Naat and Nasheed
         </h1>
-        <p className="text-[15px] leading-relaxed text-[#56635F] dark:text-[#98A6A1]">
+        <p className="text-[15px] leading-relaxed text-[#526258] dark:text-[#A6B9AF]">
           {audioCount} verified original human recordings from across the Muslim world — including {pashtoCount} Pashto Naats, Ilahi, Sholawat, Gojol, and Madih. Tap <strong>Save Offline</strong> on any MP3 track to play it without internet, or tap <strong>Video</strong> to watch online.
         </p>
         {offlineNotice && (
-          <p className="text-xs font-medium text-[#0F5149] dark:text-[#74B8AB]">
+          <p className="text-xs font-medium text-[#073F2C] dark:text-[#F6DC84]">
             {offlineNotice}
           </p>
         )}
@@ -305,24 +305,24 @@ export const UrduNaatView: React.FC = () => {
 
       {/* Active Player */}
       {activeTrack && (
-        <section className="bg-white dark:bg-[#141E1B] rounded-2xl border border-[#0F5149]/25 dark:border-[#5FA89A]/35 p-5 sm:p-6 space-y-4">
+        <section className="bg-[#FFFDF7] dark:bg-[#09241B] rounded-2xl border border-[#073F2C]/25 dark:border-[#E6BD58]/35 p-5 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-xs text-[#0F5149] dark:text-[#74B8AB] font-medium mb-1">
+              <p className="text-xs text-[#073F2C] dark:text-[#F6DC84] font-medium mb-1">
                 {activeTrack.flag} {activeTrack.country} · {activeTrack.kind} · {activeTrack.language}
               </p>
               <div className="flex flex-wrap items-baseline gap-3">
-                <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+                <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
                   {activeTrack.title}
                 </h2>
                 <span
                   dir="rtl"
-                  className="font-arabic text-xl text-[#967232] dark:text-[#C9A45C]"
+                  className="font-arabic text-xl text-[#8E6312] dark:text-[#E6BD58]"
                 >
                   {activeTrack.arabicOrUrduTitle}
                 </span>
               </div>
-              <p className="text-sm text-[#56635F] dark:text-[#98A6A1]">{activeTrack.reciter}</p>
+              <p className="text-sm text-[#526258] dark:text-[#A6B9AF]">{activeTrack.reciter}</p>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
@@ -330,7 +330,7 @@ export const UrduNaatView: React.FC = () => {
                 type="button"
                 onClick={() => handleStep(-1)}
                 aria-label="Previous track"
-                className="min-h-[40px] min-w-[40px] rounded-xl border border-black/10 dark:border-white/15 flex items-center justify-center text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] transition-colors cursor-pointer"
+                className="min-h-[40px] min-w-[40px] rounded-xl border border-[#C9962F]/28 dark:border-[#E6BD58]/25 flex items-center justify-center text-[#0F2B21] dark:text-[#F7F1E2] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125] transition-colors cursor-pointer"
               >
                 <SkipBack className="w-4 h-4" />
               </button>
@@ -338,7 +338,7 @@ export const UrduNaatView: React.FC = () => {
                 type="button"
                 onClick={() => setIsPlaying((v) => !v)}
                 aria-label={isPlaying ? 'Pause' : 'Play'}
-                className="min-h-[44px] px-5 rounded-xl bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412] text-sm font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="min-h-[44px] px-5 rounded-xl bg-[#073F2C] hover:bg-[#052E20] dark:bg-[#E6BD58] dark:hover:bg-[#F6DC84] text-white dark:text-[#041710] text-sm font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {loading ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -353,7 +353,7 @@ export const UrduNaatView: React.FC = () => {
                 type="button"
                 onClick={() => handleStep(1)}
                 aria-label="Next track"
-                className="min-h-[40px] min-w-[40px] rounded-xl border border-black/10 dark:border-white/15 flex items-center justify-center text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] transition-colors cursor-pointer"
+                className="min-h-[40px] min-w-[40px] rounded-xl border border-[#C9962F]/28 dark:border-[#E6BD58]/25 flex items-center justify-center text-[#0F2B21] dark:text-[#F7F1E2] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125] transition-colors cursor-pointer"
               >
                 <SkipForward className="w-4 h-4" />
               </button>
@@ -363,8 +363,8 @@ export const UrduNaatView: React.FC = () => {
                 aria-label="Toggle repeat"
                 className={`min-h-[40px] min-w-[40px] rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
                   repeat
-                    ? 'bg-[#E7F0EE] dark:bg-[#5FA89A]/20 border-[#0F5149]/35 text-[#0F5149] dark:text-[#74B8AB]'
-                    : 'border-black/10 dark:border-white/15 text-[#56635F] dark:text-[#98A6A1]'
+                    ? 'bg-[#E6EFE9] dark:bg-[#E6BD58]/20 border-[#073F2C]/35 text-[#073F2C] dark:text-[#F6DC84]'
+                    : 'border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-[#526258] dark:text-[#A6B9AF]'
                 }`}
               >
                 <Repeat className="w-4 h-4" />
@@ -373,7 +373,7 @@ export const UrduNaatView: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-3">
-            <Volume2 className="w-4 h-4 text-[#0F5149] dark:text-[#74B8AB] shrink-0" />
+            <Volume2 className="w-4 h-4 text-[#073F2C] dark:text-[#F6DC84] shrink-0" />
             <input
               type="range"
               min={0}
@@ -382,9 +382,9 @@ export const UrduNaatView: React.FC = () => {
               value={currentTime}
               onChange={handleSeek}
               aria-label="Seek audio position"
-              className="flex-1 accent-[#0F5149] dark:accent-[#5FA89A] h-1.5 cursor-pointer"
+              className="flex-1 accent-[#073F2C] dark:accent-[#E6BD58] h-1.5 cursor-pointer"
             />
-            <span className="font-mono-num text-xs text-[#56635F] dark:text-[#98A6A1] tabular-nums shrink-0">
+            <span className="font-mono-num text-xs text-[#526258] dark:text-[#A6B9AF] tabular-nums shrink-0">
               {formatClock(currentTime)} /{' '}
               {duration > 0 ? formatClock(duration) : activeTrack.durationLabel}
             </span>
@@ -397,7 +397,7 @@ export const UrduNaatView: React.FC = () => {
       {/* Search, Type & Country Filters */}
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-1 p-1 bg-[#EFF2F0] dark:bg-[#1B2724] rounded-xl overflow-x-auto max-w-full w-fit">
+          <div className="flex items-center gap-1 p-1 bg-[#F1E8D3] dark:bg-[#0F3125] rounded-xl overflow-x-auto max-w-full w-fit">
             {KIND_TABS.map((tab) => (
               <button
                 key={tab}
@@ -405,8 +405,8 @@ export const UrduNaatView: React.FC = () => {
                 onClick={() => setKind(tab)}
                 className={`min-h-[38px] px-4 py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   kind === tab
-                    ? 'bg-white dark:bg-[#141E1B] text-[#0F5149] dark:text-[#74B8AB] shadow-xs'
-                    : 'text-[#56635F] dark:text-[#98A6A1] hover:text-[#17211E] dark:hover:text-[#ECF0EE]'
+                    ? 'bg-[#FFFDF7] dark:bg-[#09241B] text-[#073F2C] dark:text-[#F6DC84] shadow-xs'
+                    : 'text-[#526258] dark:text-[#A6B9AF] hover:text-[#0F2B21] dark:hover:text-[#F7F1E2]'
                 }`}
               >
                 {tab === 'All'
@@ -421,20 +421,20 @@ export const UrduNaatView: React.FC = () => {
           </div>
 
           <div className="relative w-full sm:w-80">
-            <Search className="w-4 h-4 text-[#56635F] dark:text-[#98A6A1] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#526258] dark:text-[#A6B9AF] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search Naat, Pashto, country, reciter…"
-              className="w-full min-h-[42px] pl-9 pr-9 rounded-xl bg-white dark:bg-[#141E1B] border border-black/10 dark:border-white/15 text-sm text-[#17211E] dark:text-[#ECF0EE] placeholder:text-[#56635F]/75 focus:outline-none focus:ring-2 focus:ring-[#0F5149]/35"
+              className="w-full min-h-[42px] pl-9 pr-9 rounded-xl bg-[#FFFDF7] dark:bg-[#09241B] border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-sm text-[#0F2B21] dark:text-[#F7F1E2] placeholder:text-[#526258]/75 focus:outline-none focus:ring-2 focus:ring-[#073F2C]/35"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery('')}
                 aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#56635F] hover:text-[#17211E] dark:text-[#98A6A1] dark:hover:text-[#ECF0EE]"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#526258] hover:text-[#0F2B21] dark:text-[#A6B9AF] dark:hover:text-[#F7F1E2]"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -444,7 +444,7 @@ export const UrduNaatView: React.FC = () => {
 
         {/* Country selector strip */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#56635F] dark:text-[#98A6A1] whitespace-nowrap shrink-0 mr-1">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#526258] dark:text-[#A6B9AF] whitespace-nowrap shrink-0 mr-1">
             <Globe className="w-3.5 h-3.5" />
             Country:
           </span>
@@ -453,8 +453,8 @@ export const UrduNaatView: React.FC = () => {
             onClick={() => setCountry('All')}
             className={`min-h-[34px] px-3 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors border cursor-pointer ${
               country === 'All'
-                ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412] border-transparent'
-                : 'bg-white dark:bg-[#141E1B] text-[#32403C] dark:text-[#CFD7D4] border-black/10 dark:border-white/15 hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724]'
+                ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710] border-transparent'
+                : 'bg-[#FFFDF7] dark:bg-[#09241B] text-[#234135] dark:text-[#E5DEC9] border-[#C9962F]/28 dark:border-[#E6BD58]/25 hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125]'
             }`}
           >
             All ({FAMOUS_NAAT_TRACKS.length})
@@ -468,8 +468,8 @@ export const UrduNaatView: React.FC = () => {
                 onClick={() => setCountry(c.name)}
                 className={`min-h-[34px] px-3 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors border cursor-pointer ${
                   active
-                    ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412] border-transparent'
-                    : 'bg-white dark:bg-[#141E1B] text-[#32403C] dark:text-[#CFD7D4] border-black/10 dark:border-white/15 hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724]'
+                    ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710] border-transparent'
+                    : 'bg-[#FFFDF7] dark:bg-[#09241B] text-[#234135] dark:text-[#E5DEC9] border-[#C9962F]/28 dark:border-[#E6BD58]/25 hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125]'
                 }`}
               >
                 {c.flag} {c.name} ({c.count})
@@ -480,9 +480,9 @@ export const UrduNaatView: React.FC = () => {
       </div>
 
       {/* Tracks List */}
-      <div className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] divide-y divide-black/[0.08] dark:divide-white/[0.1]">
+      <div className="bg-[#FFFDF7] dark:bg-[#09241B] rounded-2xl border border-[#C9962F]/25 dark:border-[#E6BD58]/22 divide-y divide-black/[0.08] dark:divide-white/[0.1]">
         {filtered.length === 0 ? (
-          <div className="p-10 text-center text-sm text-[#56635F] dark:text-[#98A6A1]">
+          <div className="p-10 text-center text-sm text-[#526258] dark:text-[#A6B9AF]">
             No Naat or Nasheed matched your filter. Try clearing the search or choosing All countries.
           </div>
         ) : (
@@ -497,41 +497,41 @@ export const UrduNaatView: React.FC = () => {
                 key={track.id}
                 className={`p-5 sm:p-6 transition-colors ${
                   active
-                    ? 'bg-[#E7F0EE]/60 dark:bg-[#5FA89A]/10'
-                    : 'hover:bg-[#F6F7F5]/60 dark:hover:bg-[#1B2724]/50'
+                    ? 'bg-[#E6EFE9]/60 dark:bg-[#E6BD58]/10'
+                    : 'hover:bg-[#F8F2E4]/60 dark:hover:bg-[#0F3125]/50'
                 }`}
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-start gap-4 min-w-0">
-                    <span className="font-mono-num text-xs text-[#56635F] dark:text-[#98A6A1] w-6 pt-1 shrink-0 tabular-nums">
+                    <span className="font-mono-num text-xs text-[#526258] dark:text-[#A6B9AF] w-6 pt-1 shrink-0 tabular-nums">
                       {String(idx + 1).padStart(2, '0')}
                     </span>
                     <div className="min-w-0 space-y-1">
-                      <p className="text-xs font-medium text-[#0F5149] dark:text-[#74B8AB]">
+                      <p className="text-xs font-medium text-[#073F2C] dark:text-[#F6DC84]">
                         {track.flag} {track.country} · {track.language}
                       </p>
                       <div className="flex flex-wrap items-baseline gap-2.5">
-                        <h3 className="font-display text-xl sm:text-2xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+                        <h3 className="font-display text-xl sm:text-2xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
                           {track.title}
                         </h3>
                         <span
                           dir="rtl"
-                          className="font-arabic text-lg text-[#967232] dark:text-[#C9A45C]"
+                          className="font-arabic text-lg text-[#8E6312] dark:text-[#E6BD58]"
                         >
                           {track.arabicOrUrduTitle}
                         </span>
                       </div>
-                      <p className="text-xs text-[#56635F] dark:text-[#98A6A1]">
+                      <p className="text-xs text-[#526258] dark:text-[#A6B9AF]">
                         {track.reciter} · {track.kind}
                       </p>
-                      <p className="text-xs sm:text-sm text-[#32403C] dark:text-[#CFD7D4]">
+                      <p className="text-xs sm:text-sm text-[#234135] dark:text-[#E5DEC9]">
                         {track.note}
                       </p>
                     </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0 pl-10 sm:pl-0">
-                    <span className="font-mono-num text-xs text-[#56635F] dark:text-[#98A6A1] tabular-nums">
+                    <span className="font-mono-num text-xs text-[#526258] dark:text-[#A6B9AF] tabular-nums">
                       {track.durationLabel}
                     </span>
                     {track.openingLines && (
@@ -540,7 +540,7 @@ export const UrduNaatView: React.FC = () => {
                         onClick={() =>
                           setExpandedTextId((prev) => (prev === track.id ? null : track.id))
                         }
-                        className="min-h-[38px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer bg-[#F3EDE0] dark:bg-[#C9A45C]/15 text-[#7A5B22] dark:text-[#E2C27E] hover:bg-[#EAE0CC] dark:hover:bg-[#C9A45C]/25"
+                        className="min-h-[38px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer bg-[#F3EDE0] dark:bg-[#E6BD58]/15 text-[#7A5B22] dark:text-[#E2C27E] hover:bg-[#EAE0CC] dark:hover:bg-[#E6BD58]/25"
                       >
                         <BookOpen className="w-3.5 h-3.5" />
                         {isExpanded ? 'Hide' : 'Lines'}
@@ -561,8 +561,8 @@ export const UrduNaatView: React.FC = () => {
                         }}
                         className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                           isEmbedOpen
-                            ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412]'
-                            : 'bg-[#EFF2F0] dark:bg-[#1B2724] text-[#32403C] dark:text-[#CFD7D4] hover:bg-[#E1E7E4] dark:hover:bg-[#24332F]'
+                            ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710]'
+                            : 'bg-[#F1E8D3] dark:bg-[#0F3125] text-[#234135] dark:text-[#E5DEC9] hover:bg-[#E1E7E4] dark:hover:bg-[#24332F]'
                         }`}
                       >
                         <Video className="w-3.5 h-3.5" />
@@ -584,8 +584,8 @@ export const UrduNaatView: React.FC = () => {
                           }
                           className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 ${
                             isSavedOffline
-                              ? 'bg-[#E7F0EE] dark:bg-[#5FA89A]/25 text-[#0F5149] dark:text-[#74B8AB]'
-                              : 'bg-[#F6F7F5] dark:bg-[#1B2724] text-[#56635F] dark:text-[#98A6A1] border border-black/10 dark:border-white/15 hover:text-[#0F5149] dark:hover:text-[#74B8AB]'
+                              ? 'bg-[#E6EFE9] dark:bg-[#E6BD58]/25 text-[#073F2C] dark:text-[#F6DC84]'
+                              : 'bg-[#F8F2E4] dark:bg-[#0F3125] text-[#526258] dark:text-[#A6B9AF] border border-[#C9962F]/28 dark:border-[#E6BD58]/25 hover:text-[#073F2C] dark:hover:text-[#F6DC84]'
                           }`}
                         >
                           {isSavingOffline ? (
@@ -605,8 +605,8 @@ export const UrduNaatView: React.FC = () => {
                         onClick={() => handleSelectTrack(track)}
                         className={`min-h-[38px] px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                           active && isPlaying
-                            ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412]'
-                            : 'bg-[#E7F0EE] dark:bg-[#5FA89A]/15 text-[#0F5149] dark:text-[#74B8AB] hover:bg-[#D7E6E2] dark:hover:bg-[#5FA89A]/25'
+                            ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710]'
+                            : 'bg-[#E6EFE9] dark:bg-[#E6BD58]/15 text-[#073F2C] dark:text-[#F6DC84] hover:bg-[#D8E6DD] dark:hover:bg-[#E6BD58]/25'
                         }`}
                       >
                         {active && loading ? (
@@ -642,8 +642,8 @@ export const UrduNaatView: React.FC = () => {
                               }
                               className={`min-h-[32px] px-3 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                                 versionIdx === vIdx
-                                  ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412] border-transparent'
-                                  : 'bg-[#F6F7F5] dark:bg-[#1B2724] text-[#32403C] dark:text-[#CFD7D4] border-black/10 dark:border-white/15 hover:border-[#0F5149]/50'
+                                  ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710] border-transparent'
+                                  : 'bg-[#F8F2E4] dark:bg-[#0F3125] text-[#234135] dark:text-[#E5DEC9] border-[#C9962F]/28 dark:border-[#E6BD58]/25 hover:border-[#073F2C]/50'
                               }`}
                             >
                               {ver.label}
@@ -651,7 +651,7 @@ export const UrduNaatView: React.FC = () => {
                           ))}
                         </div>
                       )}
-                      <div className="rounded-xl overflow-hidden border border-black/[0.08] dark:border-white/[0.1] bg-black aspect-video w-full">
+                      <div className="rounded-xl overflow-hidden border border-[#C9962F]/25 dark:border-[#E6BD58]/22 bg-black aspect-video w-full">
                         <iframe
                           key={activeEmbedSrc}
                           src={activeEmbedSrc}
@@ -668,14 +668,14 @@ export const UrduNaatView: React.FC = () => {
                 })()}
 
                 {isExpanded && track.openingLines && (
-                  <div className="mt-4 sm:ml-10 p-4 rounded-xl bg-[#F6F7F5] dark:bg-[#0D1412]/70 border border-black/[0.06] dark:border-white/[0.08] space-y-1.5">
-                    <p className="text-[11px] font-medium text-[#0F5149] dark:text-[#74B8AB] mb-2">
+                  <div className="mt-4 sm:ml-10 p-4 rounded-xl bg-[#F8F2E4] dark:bg-[#041710]/70 border border-[#C9962F]/18 dark:border-[#E6BD58]/16 space-y-1.5">
+                    <p className="text-[11px] font-medium text-[#073F2C] dark:text-[#F6DC84] mb-2">
                       Original opening lines
                     </p>
                     {track.openingLines.map((line, i) => (
                       <p
                         key={i}
-                        className="text-sm leading-relaxed text-[#17211E] dark:text-[#ECF0EE]"
+                        className="text-sm leading-relaxed text-[#0F2B21] dark:text-[#F7F1E2]"
                       >
                         {line}
                       </p>

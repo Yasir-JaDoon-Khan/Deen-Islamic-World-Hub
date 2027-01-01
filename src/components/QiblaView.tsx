@@ -210,21 +210,21 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
   return (
     <div className="animate-fade-in space-y-8">
       {/* Header */}
-      <div className="border-b border-black/[0.08] dark:border-white/[0.1] pb-5">
-        <p className="text-xs font-medium text-[#0F5149] dark:text-[#74B8AB] mb-1">
+      <div className="border-b border-[#C9962F]/25 dark:border-[#E6BD58]/22 pb-5">
+        <p className="text-xs font-medium text-[#073F2C] dark:text-[#F6DC84] mb-1">
           Qibla & Prayer Schedule
         </p>
-        <h1 className="font-display text-3xl sm:text-5xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+        <h1 className="font-display text-3xl sm:text-5xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
           Direction & daily times
         </h1>
-        <p className="mt-2 text-sm text-[#56635F] dark:text-[#98A6A1]">
+        <p className="mt-2 text-sm text-[#526258] dark:text-[#A6B9AF]">
           Accurate great-circle bearing to Makkah and astronomical prayer times for {location.name}.
         </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Qibla Compass */}
-        <section className="lg:col-span-5 bg-white dark:bg-[#141E1B] rounded-3xl border border-black/[0.08] dark:border-white/[0.1] p-7 sm:p-9 flex flex-col items-center text-center space-y-6">
+        <section className="lg:col-span-5 bg-[#FFFDF7] dark:bg-[#09241B] rounded-3xl border border-[#C9962F]/25 dark:border-[#E6BD58]/22 p-7 sm:p-9 flex flex-col items-center text-center space-y-6">
           <div className="relative w-64 h-64 sm:w-72 sm:h-72 flex items-center justify-center">
             <svg viewBox="0 0 280 280" className="w-full h-full">
               {/* Outer ring */}
@@ -257,43 +257,43 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
                       y1={major ? '16' : '22'}
                       x2="140"
                       y2="30"
-                      className={major ? 'stroke-[#0F5149] dark:stroke-[#74B8AB]' : 'stroke-black/20 dark:stroke-white/25'}
+                      className={major ? 'stroke-[#073F2C] dark:stroke-[#F6DC84]' : 'stroke-black/20 dark:stroke-white/25'}
                       strokeWidth={major ? '2.5' : '1'}
                       transform={`rotate(${angle} 140 140)`}
                     />
                   );
                 })}
-                <text x="140" y="48" textAnchor="middle" className="fill-[#0F5149] dark:fill-[#74B8AB] text-sm font-semibold">N</text>
-                <text x="234" y="145" textAnchor="middle" className="fill-[#56635F] dark:fill-[#98A6A1] text-xs font-medium">E</text>
-                <text x="140" y="242" textAnchor="middle" className="fill-[#56635F] dark:fill-[#98A6A1] text-xs font-medium">S</text>
-                <text x="46" y="145" textAnchor="middle" className="fill-[#56635F] dark:fill-[#98A6A1] text-xs font-medium">W</text>
+                <text x="140" y="48" textAnchor="middle" className="fill-[#073F2C] dark:fill-[#F6DC84] text-sm font-semibold">N</text>
+                <text x="234" y="145" textAnchor="middle" className="fill-[#526258] dark:fill-[#A6B9AF] text-xs font-medium">E</text>
+                <text x="140" y="242" textAnchor="middle" className="fill-[#526258] dark:fill-[#A6B9AF] text-xs font-medium">S</text>
+                <text x="46" y="145" textAnchor="middle" className="fill-[#526258] dark:fill-[#A6B9AF] text-xs font-medium">W</text>
               </g>
 
               {/* Qibla Needle */}
               <g style={{ transform: `rotate(${needleRotation}deg)`, transformOrigin: '140px 140px', transition: 'transform 220ms cubic-bezier(0.16, 1, 0.3, 1)' }}>
-                <line x1="140" y1="140" x2="140" y2="54" className="stroke-[#967232] dark:stroke-[#C9A45C]" strokeWidth="3" strokeLinecap="round" />
-                <polygon points="140,36 131,58 149,58" className="fill-[#967232] dark:fill-[#C9A45C]" />
-                <rect x="133" y="12" width="14" height="14" rx="2" className="fill-[#17211E] dark:fill-[#ECF0EE]" />
+                <line x1="140" y1="140" x2="140" y2="54" className="stroke-[#8E6312] dark:stroke-[#E6BD58]" strokeWidth="3" strokeLinecap="round" />
+                <polygon points="140,36 131,58 149,58" className="fill-[#8E6312] dark:fill-[#E6BD58]" />
+                <rect x="133" y="12" width="14" height="14" rx="2" className="fill-[#0F2B21] dark:fill-[#F7F1E2]" />
               </g>
 
               {/* Center pin */}
-              <circle cx="140" cy="140" r="6" className="fill-[#0F5149] dark:fill-[#5FA89A]" />
+              <circle cx="140" cy="140" r="6" className="fill-[#073F2C] dark:fill-[#E6BD58]" />
             </svg>
           </div>
 
           <div className="space-y-1.5">
-            <p className="font-mono-num text-3xl font-medium text-[#17211E] dark:text-[#ECF0EE] tabular-nums">
+            <p className="font-mono-num text-3xl font-medium text-[#0F2B21] dark:text-[#F7F1E2] tabular-nums">
               {qiblaBearing.toFixed(1)}° {cardinal}
             </p>
-            <p className="text-xs text-[#56635F] dark:text-[#98A6A1] tabular-nums">
+            <p className="text-xs text-[#526258] dark:text-[#A6B9AF] tabular-nums">
               {distanceKm.toLocaleString()} km to Masjid al-Haram, Makkah
             </p>
             {compassActive && deltaToQibla !== null && (
               <p
                 className={`text-xs font-semibold ${
                   isAligned
-                    ? 'text-[#0F5149] dark:text-[#74B8AB]'
-                    : 'text-[#967232] dark:text-[#E2C27E]'
+                    ? 'text-[#073F2C] dark:text-[#F6DC84]'
+                    : 'text-[#8E6312] dark:text-[#E2C27E]'
                 }`}
               >
                 {isAligned
@@ -306,27 +306,27 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
           <button
             type="button"
             onClick={() => void handleToggleCompass()}
-            className="min-h-[42px] px-5 py-2.5 rounded-xl border border-black/10 dark:border-white/15 text-xs font-medium text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] inline-flex items-center gap-2"
+            className="min-h-[42px] px-5 py-2.5 rounded-xl border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs font-medium text-[#0F2B21] dark:text-[#F7F1E2] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125] inline-flex items-center gap-2"
           >
-            <Compass className="w-4 h-4 text-[#0F5149] dark:text-[#74B8AB]" />
+            <Compass className="w-4 h-4 text-[#073F2C] dark:text-[#F6DC84]" />
             {compassActive ? 'Stop Live Compass' : 'Enable Device Compass'}
           </button>
-          <p className="text-xs text-[#56635F] dark:text-[#98A6A1] max-w-xs leading-relaxed">
+          <p className="text-xs text-[#526258] dark:text-[#A6B9AF] max-w-xs leading-relaxed">
             Face {qiblaBearing.toFixed(0)}° clockwise from true north ({cardinal}). Live compass uses your phone’s orientation sensor when supported.
           </p>
         </section>
 
         {/* Settings & Schedule */}
         <section className="lg:col-span-7 space-y-6">
-          <div className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] p-6 sm:p-7 space-y-5">
+          <div className="bg-[#FFFDF7] dark:bg-[#09241B] rounded-2xl border border-[#C9962F]/25 dark:border-[#E6BD58]/22 p-6 sm:p-7 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <h2 className="font-display text-2xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+              <h2 className="font-display text-2xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
                 Location & Calculation
               </h2>
               <button
                 type="button"
                 onClick={handleUseLocation}
-                className="min-h-[40px] px-4 py-2 rounded-lg bg-[#E7F0EE] dark:bg-[#5FA89A]/15 text-[#0F5149] dark:text-[#74B8AB] text-xs font-semibold inline-flex items-center gap-1.5 self-start sm:self-auto whitespace-nowrap shrink-0"
+                className="min-h-[40px] px-4 py-2 rounded-lg bg-[#E6EFE9] dark:bg-[#E6BD58]/15 text-[#073F2C] dark:text-[#F6DC84] text-xs font-semibold inline-flex items-center gap-1.5 self-start sm:self-auto whitespace-nowrap shrink-0"
               >
                 <LocateFixed className="w-3.5 h-3.5" />
                 Use GPS
@@ -334,12 +334,12 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
             </div>
 
             {geoStatus && (
-              <p className="text-xs text-[#0F5149] dark:text-[#74B8AB]">{geoStatus}</p>
+              <p className="text-xs text-[#073F2C] dark:text-[#F6DC84]">{geoStatus}</p>
             )}
 
             <div className="space-y-4">
               <div className="space-y-1.5">
-                <span className="block text-xs font-medium text-[#56635F] dark:text-[#98A6A1]">
+                <span className="block text-xs font-medium text-[#526258] dark:text-[#A6B9AF]">
                   Address / City (Pakistan & Muslim Countries)
                 </span>
                 <LocationPicker
@@ -360,7 +360,7 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
                 />
               </div>
 
-              <label className="block space-y-1.5 text-xs font-medium text-[#56635F] dark:text-[#98A6A1]">
+              <label className="block space-y-1.5 text-xs font-medium text-[#526258] dark:text-[#A6B9AF]">
                 <span>Calculation method</span>
                 <select
                   value={method}
@@ -370,7 +370,7 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
                       method: e.target.value as CalculationMethodId,
                     }))
                   }
-                  className="w-full min-h-[42px] px-3 rounded-xl bg-[#F6F7F5] dark:bg-[#0D1412] border border-black/10 dark:border-white/15 text-sm text-[#17211E] dark:text-[#ECF0EE] focus:outline-none focus:ring-2 focus:ring-[#0F5149]/35"
+                  className="w-full min-h-[42px] px-3 rounded-xl bg-[#F8F2E4] dark:bg-[#041710] border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-sm text-[#0F2B21] dark:text-[#F7F1E2] focus:outline-none focus:ring-2 focus:ring-[#073F2C]/35"
                 >
                   {Object.values(CALCULATION_METHODS).map((m) => (
                     <option key={m.id} value={m.id}>
@@ -382,10 +382,10 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
             </div>
 
             <div className="flex items-center justify-between gap-4 pt-1">
-              <span className="text-xs font-medium text-[#56635F] dark:text-[#98A6A1]">
+              <span className="text-xs font-medium text-[#526258] dark:text-[#A6B9AF]">
                 Asr juristic method
               </span>
-              <div className="flex items-center gap-1 p-1 bg-[#EFF2F0] dark:bg-[#1B2724] rounded-lg">
+              <div className="flex items-center gap-1 p-1 bg-[#F1E8D3] dark:bg-[#0F3125] rounded-lg">
                 {(
                   [
                     { id: 'STANDARD', label: 'Standard (Shafi’i/Maliki/Hanbali)' },
@@ -398,8 +398,8 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
                     onClick={() => setPreferences((prev) => ({ ...prev, asrJuristic: opt.id }))}
                     className={`min-h-[34px] px-3 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                       asrJuristic === opt.id
-                        ? 'bg-white dark:bg-[#141E1B] text-[#0F5149] dark:text-[#74B8AB] shadow-xs'
-                        : 'text-[#56635F] dark:text-[#98A6A1]'
+                        ? 'bg-[#FFFDF7] dark:bg-[#09241B] text-[#073F2C] dark:text-[#F6DC84] shadow-xs'
+                        : 'text-[#526258] dark:text-[#A6B9AF]'
                     }`}
                   >
                     {opt.id === 'STANDARD' ? 'Standard' : 'Hanafi'}
@@ -410,9 +410,9 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
           </div>
 
           {/* Prayer Schedule Table */}
-          <div className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] overflow-hidden">
-            <div className="px-6 py-4 border-b border-black/[0.08] dark:border-white/[0.1] flex flex-wrap items-center justify-between gap-3">
-              <h3 className="font-display text-2xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+          <div className="bg-[#FFFDF7] dark:bg-[#09241B] rounded-2xl border border-[#C9962F]/25 dark:border-[#E6BD58]/22 overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#C9962F]/25 dark:border-[#E6BD58]/22 flex flex-wrap items-center justify-between gap-3">
+              <h3 className="font-display text-2xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
                 Today’s Schedule
               </h3>
               <div className="flex items-center gap-2 shrink-0">
@@ -420,7 +420,7 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
                   <button
                     type="button"
                     onClick={handleResetAllTimes}
-                    className="min-h-[36px] px-3 rounded-lg text-xs font-medium text-[#56635F] dark:text-[#98A6A1] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                    className="min-h-[36px] px-3 rounded-lg text-xs font-medium text-[#526258] dark:text-[#A6B9AF] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     Reset all
@@ -431,8 +431,8 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
                   onClick={() => setEditingTimes((v) => !v)}
                   className={`min-h-[36px] px-3.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
                     editingTimes
-                      ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412]'
-                      : 'bg-[#E7F0EE] dark:bg-[#5FA89A]/15 text-[#0F5149] dark:text-[#74B8AB]'
+                      ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710]'
+                      : 'bg-[#E6EFE9] dark:bg-[#E6BD58]/15 text-[#073F2C] dark:text-[#F6DC84]'
                   }`}
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -441,8 +441,8 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
               </div>
             </div>
             {editingTimes && (
-              <div className="px-6 py-3 bg-[#F6F7F5] dark:bg-[#0D1412]/60 border-b border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[#56635F] dark:text-[#98A6A1]">
+              <div className="px-6 py-3 bg-[#F8F2E4] dark:bg-[#041710]/60 border-b border-[#C9962F]/18 dark:border-[#E6BD58]/16 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[#526258] dark:text-[#A6B9AF]">
                   Shift all prayers
                 </span>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -451,7 +451,7 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
                       key={delta}
                       type="button"
                       onClick={() => handleNudgeAllMinutes(delta)}
-                      className="min-h-[34px] px-3 rounded-lg border border-black/10 dark:border-white/15 bg-white dark:bg-[#141E1B] text-xs font-mono-num text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#E7F0EE] dark:hover:bg-[#5FA89A]/15 hover:text-[#0F5149] dark:hover:text-[#74B8AB] transition-colors whitespace-nowrap shrink-0"
+                      className="min-h-[34px] px-3 rounded-lg border border-[#C9962F]/28 dark:border-[#E6BD58]/25 bg-[#FFFDF7] dark:bg-[#09241B] text-xs font-mono-num text-[#0F2B21] dark:text-[#F7F1E2] hover:bg-[#E6EFE9] dark:hover:bg-[#E6BD58]/15 hover:text-[#073F2C] dark:hover:text-[#F6DC84] transition-colors whitespace-nowrap shrink-0"
                     >
                       {delta > 0 ? `+${delta}m` : `${delta}m`}
                     </button>
@@ -459,7 +459,7 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
                 </div>
               </div>
             )}
-            <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+            <div className="divide-y divide-[#C9962F]/18 dark:divide-[#E6BD58]/18">
               {DISPLAY_ORDER.map((row) => {
                 const isFard = row.fard;
                 const prayerName = row.key as PrayerName;
@@ -474,14 +474,14 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
                     className="px-6 py-3.5 flex flex-wrap items-center justify-between gap-3"
                   >
                     <div className="flex items-baseline gap-2">
-                      <span className="text-sm font-medium text-[#17211E] dark:text-[#ECF0EE]">
+                      <span className="text-sm font-medium text-[#0F2B21] dark:text-[#F7F1E2]">
                         {row.label}
                       </span>
                       {hasManual && (
-                        <span className="text-xs text-[#967232] dark:text-[#C9A45C]">Custom</span>
+                        <span className="text-xs text-[#8E6312] dark:text-[#E6BD58]">Custom</span>
                       )}
                       {!hasManual && offsetMin !== 0 && (
-                        <span className="text-xs font-mono-num text-[#967232] dark:text-[#C9A45C]">
+                        <span className="text-xs font-mono-num text-[#8E6312] dark:text-[#E6BD58]">
                           {offsetMin > 0 ? `+${offsetMin}m` : `${offsetMin}m`}
                         </span>
                       )}
@@ -493,7 +493,7 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
                           type="button"
                           onClick={() => handleNudgeMinutes(prayerName, -30)}
                           aria-label={`Subtract 30 minutes from ${row.label}`}
-                          className="min-h-[34px] px-2.5 rounded-lg border border-black/10 dark:border-white/15 text-xs font-mono-num text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] whitespace-nowrap shrink-0"
+                          className="min-h-[34px] px-2.5 rounded-lg border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs font-mono-num text-[#0F2B21] dark:text-[#F7F1E2] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125] whitespace-nowrap shrink-0"
                         >
                           -30m
                         </button>
@@ -501,7 +501,7 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
                           type="button"
                           onClick={() => handleNudgeMinutes(prayerName, -1)}
                           aria-label={`Subtract 1 minute from ${row.label}`}
-                          className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-black/10 dark:border-white/15 text-xs font-mono-num text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] whitespace-nowrap shrink-0"
+                          className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs font-mono-num text-[#0F2B21] dark:text-[#F7F1E2] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125] whitespace-nowrap shrink-0"
                         >
                           -1m
                         </button>
@@ -510,13 +510,13 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
                           value={toTimeInputValue(prayerTimes[row.key])}
                           onChange={(e) => handleSetManualTime(prayerName, e.target.value)}
                           aria-label={`${row.label} time`}
-                          className="min-h-[34px] px-2.5 rounded-lg bg-[#F6F7F5] dark:bg-[#0D1412] border border-black/15 dark:border-white/20 text-xs font-mono-num text-[#17211E] dark:text-[#ECF0EE] focus:outline-none focus:ring-2 focus:ring-[#0F5149]/35"
+                          className="min-h-[34px] px-2.5 rounded-lg bg-[#F8F2E4] dark:bg-[#041710] border border-[#C9962F]/35 dark:border-[#E6BD58]/32 text-xs font-mono-num text-[#0F2B21] dark:text-[#F7F1E2] focus:outline-none focus:ring-2 focus:ring-[#073F2C]/35"
                         />
                         <button
                           type="button"
                           onClick={() => handleNudgeMinutes(prayerName, 1)}
                           aria-label={`Add 1 minute to ${row.label}`}
-                          className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-black/10 dark:border-white/15 text-xs font-mono-num text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] whitespace-nowrap shrink-0"
+                          className="min-h-[34px] min-w-[34px] px-2 rounded-lg border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs font-mono-num text-[#0F2B21] dark:text-[#F7F1E2] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125] whitespace-nowrap shrink-0"
                         >
                           +1m
                         </button>
@@ -524,7 +524,7 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
                           type="button"
                           onClick={() => handleNudgeMinutes(prayerName, 30)}
                           aria-label={`Add 30 minutes to ${row.label}`}
-                          className="min-h-[34px] px-2.5 rounded-lg border border-black/10 dark:border-white/15 text-xs font-mono-num text-[#17211E] dark:text-[#ECF0EE] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] whitespace-nowrap shrink-0"
+                          className="min-h-[34px] px-2.5 rounded-lg border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs font-mono-num text-[#0F2B21] dark:text-[#F7F1E2] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125] whitespace-nowrap shrink-0"
                         >
                           +30m
                         </button>
@@ -533,7 +533,7 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
                             type="button"
                             onClick={() => handleResetPrayerTime(prayerName)}
                             aria-label={`Reset ${row.label} time`}
-                            className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg text-[#56635F] dark:text-[#98A6A1] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724]"
+                            className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg text-[#526258] dark:text-[#A6B9AF] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125]"
                           >
                             <RotateCcw className="w-3.5 h-3.5" />
                           </button>
@@ -541,7 +541,7 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
                       </div>
                     ) : (
                       <div className="flex items-center gap-4">
-                        <span className="font-mono-num text-sm text-[#17211E] dark:text-[#ECF0EE] tabular-nums">
+                        <span className="font-mono-num text-sm text-[#0F2B21] dark:text-[#F7F1E2] tabular-nums">
                           {formatTime(prayerTimes[row.key])}
                         </span>
                         {isFard ? (
@@ -550,14 +550,14 @@ export const QiblaView: React.FC<QiblaViewProps> = ({
                             onClick={() => onTogglePrayer(prayerName)}
                             className={`min-h-[34px] min-w-[82px] px-3 rounded-lg text-xs font-medium transition-colors ${
                               done
-                                ? 'bg-[#E7F0EE] dark:bg-[#5FA89A]/20 text-[#0F5149] dark:text-[#74B8AB]'
-                                : 'bg-[#F6F7F5] dark:bg-[#1B2724] text-[#56635F] dark:text-[#98A6A1] hover:text-[#17211E] dark:hover:text-[#ECF0EE]'
+                                ? 'bg-[#E6EFE9] dark:bg-[#E6BD58]/20 text-[#073F2C] dark:text-[#F6DC84]'
+                                : 'bg-[#F8F2E4] dark:bg-[#0F3125] text-[#526258] dark:text-[#A6B9AF] hover:text-[#0F2B21] dark:hover:text-[#F7F1E2]'
                             }`}
                           >
                             {done ? 'Prayed' : 'Mark'}
                           </button>
                         ) : (
-                          <span className="min-w-[82px] text-right text-xs text-[#56635F] dark:text-[#98A6A1]">
+                          <span className="min-w-[82px] text-right text-xs text-[#526258] dark:text-[#A6B9AF]">
                             Solar marker
                           </span>
                         )}

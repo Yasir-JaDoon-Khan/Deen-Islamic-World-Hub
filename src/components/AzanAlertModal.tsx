@@ -131,9 +131,9 @@ export const AzanAlertModal: React.FC<AzanAlertModalProps> = ({
         }}
       />
 
-      <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#141E1B] border border-[#0F5149]/25 dark:border-[#5FA89A]/35 shadow-2xl overflow-hidden">
+      <div className="w-full max-w-md rounded-3xl bg-[#FFFDF7] dark:bg-[#09241B] border border-[#073F2C]/25 dark:border-[#E6BD58]/35 shadow-2xl overflow-hidden">
         {/* Top emerald banner */}
-        <div className="relative bg-gradient-to-br from-[#0F5149] via-[#13423B] to-[#0A2521] text-white px-6 pt-6 pb-7 text-center space-y-2">
+        <div className="relative bg-gradient-to-br from-[#073F2C] via-[#13423B] to-[#0A2521] text-white px-6 pt-6 pb-7 text-center space-y-2">
           <button
             type="button"
             onClick={() => {
@@ -168,10 +168,10 @@ export const AzanAlertModal: React.FC<AzanAlertModalProps> = ({
         <div className="p-6 space-y-5">
           {/* Voice switcher */}
           <div className="space-y-2">
-            <p className="text-xs font-medium text-[#56635F] dark:text-[#98A6A1] text-center">
+            <p className="text-xs font-medium text-[#526258] dark:text-[#A6B9AF] text-center">
               Choose Azan Recitation
             </p>
-            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#EFF2F0] dark:bg-[#1B2724]">
+            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#F1E8D3] dark:bg-[#0F3125]">
               {AZAN_VOICES.map((v) => (
                 <button
                   key={v.id}
@@ -179,8 +179,8 @@ export const AzanAlertModal: React.FC<AzanAlertModalProps> = ({
                   onClick={() => handleSelectVoice(v.id)}
                   className={`min-h-[36px] px-2 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
                     voice === v.id
-                      ? 'bg-white dark:bg-[#141E1B] text-[#0F5149] dark:text-[#74B8AB] shadow-xs'
-                      : 'text-[#56635F] dark:text-[#98A6A1]'
+                      ? 'bg-[#FFFDF7] dark:bg-[#09241B] text-[#073F2C] dark:text-[#F6DC84] shadow-xs'
+                      : 'text-[#526258] dark:text-[#A6B9AF]'
                   }`}
                 >
                   {v.shortLabel}
@@ -200,7 +200,7 @@ export const AzanAlertModal: React.FC<AzanAlertModalProps> = ({
                   void playAzan();
                 }
               }}
-              className="w-full min-h-[48px] px-5 rounded-xl bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412] text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="w-full min-h-[48px] px-5 rounded-xl bg-[#073F2C] hover:bg-[#052E20] dark:bg-[#E6BD58] dark:hover:bg-[#F6DC84] text-white dark:text-[#041710] text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               {loading ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -214,7 +214,7 @@ export const AzanAlertModal: React.FC<AzanAlertModalProps> = ({
 
             {(isPlaying || currentTime > 0) && (
               <div className="flex items-center gap-2.5 px-1">
-                <Volume2 className="w-4 h-4 text-[#0F5149] dark:text-[#74B8AB] shrink-0" />
+                <Volume2 className="w-4 h-4 text-[#073F2C] dark:text-[#F6DC84] shrink-0" />
                 <input
                   type="range"
                   min={0}
@@ -223,16 +223,16 @@ export const AzanAlertModal: React.FC<AzanAlertModalProps> = ({
                   value={currentTime}
                   onChange={handleSeek}
                   aria-label="Seek Azan audio"
-                  className="flex-1 accent-[#0F5149] dark:accent-[#5FA89A] h-1.5 cursor-pointer"
+                  className="flex-1 accent-[#073F2C] dark:accent-[#E6BD58] h-1.5 cursor-pointer"
                 />
-                <span className="font-mono-num text-xs text-[#56635F] dark:text-[#98A6A1] tabular-nums shrink-0">
+                <span className="font-mono-num text-xs text-[#526258] dark:text-[#A6B9AF] tabular-nums shrink-0">
                   {formatClock(currentTime)} / {formatClock(duration)}
                 </span>
               </div>
             )}
 
             {audioNote && (
-              <p className="text-xs text-center text-[#967232] dark:text-[#E2C27E]">{audioNote}</p>
+              <p className="text-xs text-center text-[#8E6312] dark:text-[#E2C27E]">{audioNote}</p>
             )}
           </div>
 
@@ -245,7 +245,7 @@ export const AzanAlertModal: React.FC<AzanAlertModalProps> = ({
                 onMarkPrayed(prayerName);
                 onDismiss();
               }}
-              className="min-h-[42px] px-3 rounded-xl bg-[#E7F0EE] dark:bg-[#5FA89A]/20 text-[#0F5149] dark:text-[#74B8AB] text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#D7E6E2] dark:hover:bg-[#5FA89A]/30 transition-colors cursor-pointer"
+              className="min-h-[42px] px-3 rounded-xl bg-[#E6EFE9] dark:bg-[#E6BD58]/20 text-[#073F2C] dark:text-[#F6DC84] text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#D8E6DD] dark:hover:bg-[#E6BD58]/30 transition-colors cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" />
               Mark Prayed
@@ -256,7 +256,7 @@ export const AzanAlertModal: React.FC<AzanAlertModalProps> = ({
                 stopAzan();
                 onDismiss();
               }}
-              className="min-h-[42px] px-3 rounded-xl border border-black/10 dark:border-white/15 text-[#56635F] dark:text-[#98A6A1] text-xs font-medium hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] transition-colors cursor-pointer"
+              className="min-h-[42px] px-3 rounded-xl border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-[#526258] dark:text-[#A6B9AF] text-xs font-medium hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125] transition-colors cursor-pointer"
             >
               Dismiss
             </button>

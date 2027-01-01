@@ -18,7 +18,7 @@ function renderInline(line: string, keyPrefix: string): React.ReactNode[] {
     const token = match[0];
     if (token.startsWith('**') && token.endsWith('**')) {
       parts.push(
-        <strong key={`${keyPrefix}-b-${idx}`} className="font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+        <strong key={`${keyPrefix}-b-${idx}`} className="font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
           {token.slice(2, -2)}
         </strong>
       );
@@ -32,7 +32,7 @@ function renderInline(line: string, keyPrefix: string): React.ReactNode[] {
       parts.push(
         <span
           key={`${keyPrefix}-c-${idx}`}
-          className="font-mono-num text-[0.9em] text-[#0F5149] dark:text-[#74B8AB]"
+          className="font-mono-num text-[0.9em] text-[#073F2C] dark:text-[#F6DC84]"
         >
           {token.slice(1, -1)}
         </span>
@@ -98,7 +98,7 @@ export const RichText: React.FC<RichTextProps> = ({ text }) => {
       elements.push(
         <h4
           key={`h4-${index}`}
-          className="mt-4 mb-1.5 text-[15px] font-semibold text-[#17211E] dark:text-[#ECF0EE]"
+          className="mt-4 mb-1.5 text-[15px] font-semibold text-[#0F2B21] dark:text-[#F7F1E2]"
         >
           {renderInline(trimmed.slice(4), `h4-${index}`)}
         </h4>
@@ -111,7 +111,7 @@ export const RichText: React.FC<RichTextProps> = ({ text }) => {
       elements.push(
         <h3
           key={`h3-${index}`}
-          className="mt-5 mb-2 font-display text-xl font-semibold text-[#17211E] dark:text-[#ECF0EE]"
+          className="mt-5 mb-2 font-display text-xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2]"
         >
           {renderInline(trimmed.slice(3), `h3-${index}`)}
         </h3>
@@ -142,7 +142,7 @@ export const RichText: React.FC<RichTextProps> = ({ text }) => {
         <p
           key={`ar-${index}`}
           dir="rtl"
-          className="font-arabic my-3 text-right text-2xl sm:text-[26px] text-[#0F5149] dark:text-[#86C6B9] leading-loose"
+          className="font-arabic my-3 text-right text-2xl sm:text-[26px] text-[#073F2C] dark:text-[#86C6B9] leading-loose"
         >
           {trimmed}
         </p>
@@ -151,7 +151,7 @@ export const RichText: React.FC<RichTextProps> = ({ text }) => {
     }
 
     elements.push(
-      <p key={`p-${index}`} className="my-2 text-[15px] leading-[1.7] text-[#2A3531] dark:text-[#DCE3E0]">
+      <p key={`p-${index}`} className="my-2 text-[15px] leading-[1.7] text-[#1D392E] dark:text-[#EFE8D5]">
         {renderInline(trimmed, `p-${index}`)}
       </p>
     );

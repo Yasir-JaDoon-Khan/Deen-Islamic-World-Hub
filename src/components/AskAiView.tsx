@@ -5,17 +5,25 @@ import {
   Copy,
   ExternalLink,
   Globe,
+  History,
   Loader2,
   Mic,
+  Pin,
   RotateCcw,
   Search,
   Send,
   Square,
+  Trash2,
   Volume2,
   X,
 } from 'lucide-react';
 import { BookmarkItem, ChatMessage, ChatSource, CompanionMode } from '../types';
 import { useLanguage } from '../lib/i18n';
+import {
+  loadSavedConversations,
+  saveSavedConversations,
+  type SavedConversation,
+} from '../lib/appSettings';
 import { RichText } from './RichText';
 
 interface AskAiViewProps {
@@ -69,6 +77,9 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
   const [isStreaming, setIsStreaming] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyQuery, setHistoryQuery] = useState('');
+  const [savedConvs, setSavedConvs] = useState<SavedConversation[]>(() => loadSavedConversations());
 
   // Voice recording state
   const [isRecording, setIsRecording] = useState(false);
@@ -690,54 +701,171 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
       />
 
       {/* Unified Ask AI Card */}
-      <section className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] shadow-sm overflow-hidden">
+      <section className="bg-[#FFFDF7] dark:bg-[#09241B] rounded-2xl border border-[#C9962F]/25 dark:border-[#E6BD58]/22 shadow-sm overflow-hidden">
         {/* Compact Header */}
-        <div className="flex items-center justify-between gap-3 px-4 sm:px-6 pt-4 pb-3 border-b border-black/[0.06] dark:border-white/[0.08]">
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-6 pt-4 pb-3 border-b border-[#C9962F]/18 dark:border-[#E6BD58]/16">
           <div className="min-w-0">
-            <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#17211E] dark:text-[#ECF0EE] leading-tight">
-              Ask Deen Islam World Hub
+            <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2] leading-tight">
+              Ask Islamic AI Hub
             </h1>
-            <p className="text-xs text-[#56635F] dark:text-[#98A6A1] mt-0.5 truncate">
+            <p className="text-xs text-[#526258] dark:text-[#A6B9AF] mt-0.5 truncate">
               Type or tap the mic to ask in any world language.
             </p>
           </div>
 
-          {messages.length > 0 && (
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => {
-                abortRef.current?.abort();
-                stopSpeech();
-                setMessages([]);
-                setErrorMsg(null);
+                setSavedConvs(loadSavedConversations());
+                setHistoryOpen((v) => !v);
               }}
-              className="min-h-[34px] px-3 rounded-lg border border-black/10 dark:border-white/15 text-xs font-medium text-[#56635F] dark:text-[#98A6A1] hover:text-[#17211E] dark:hover:text-[#ECF0EE] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className={`min-h-[34px] px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                historyOpen
+                  ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710] border-transparent'
+                  : 'border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-[#526258] dark:text-[#A6B9AF] hover:text-[#0F2B21] dark:hover:text-[#F7F1E2]'
+              }`}
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              New chat
+              <History className="w-3.5 h-3.5" />
+              History
             </button>
-          )}
+
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  abortRef.current?.abort();
+                  stopSpeech();
+                  setMessages([]);
+                  setErrorMsg(null);
+                }}
+                className="min-h-[34px] px-3 rounded-lg border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs font-medium text-[#526258] dark:text-[#A6B9AF] hover:text-[#0F2B21] dark:hover:text-[#F7F1E2] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                New chat
+              </button>
+            )}
+          </div>
         </div>
+
+        {/* Collapsible Saved Conversations / Chat History Panel */}
+        {historyOpen && (
+          <div className="px-4 sm:px-6 py-4 bg-[#F8F2E4] dark:bg-[#041710] border-b border-[#C9962F]/18 dark:border-[#E6BD58]/16 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
+                Saved Conversations ({savedConvs.length})
+              </p>
+              <button
+                type="button"
+                onClick={() => setHistoryOpen(false)}
+                aria-label="Close chat history"
+                className="p-1 text-[#526258] hover:text-[#0F2B21] dark:text-[#A6B9AF] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {savedConvs.length > 0 && (
+              <input
+                type="text"
+                value={historyQuery}
+                onChange={(e) => setHistoryQuery(e.target.value)}
+                placeholder="Search saved conversations…"
+                className="w-full min-h-[36px] px-3 rounded-lg bg-[#FFFDF7] dark:bg-[#09241B] border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs"
+              />
+            )}
+            {savedConvs.length === 0 ? (
+              <p className="text-xs text-[#526258] dark:text-[#A6B9AF] py-2">
+                No saved conversations yet. Ask a question below and it will be saved automatically on this device.
+              </p>
+            ) : (
+              <div className="max-h-56 overflow-y-auto space-y-1.5">
+                {[...savedConvs]
+                  .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0))
+                  .filter((c) => {
+                    const q = historyQuery.trim().toLowerCase();
+                    if (!q) return true;
+                    return c.title.toLowerCase().includes(q) || c.mode.toLowerCase().includes(q);
+                  })
+                  .map((conv) => (
+                    <div
+                      key={conv.id}
+                      className="rounded-xl bg-[#FFFDF7] dark:bg-[#09241B] border border-black/[0.07] dark:border-white/[0.1] px-3 py-2 flex items-center justify-between gap-2"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          abortRef.current?.abort();
+                          stopSpeech();
+                          setMode(conv.mode);
+                          setMessages(conv.messages);
+                          setHistoryOpen(false);
+                        }}
+                        className="min-w-0 flex-1 text-left cursor-pointer"
+                      >
+                        <p className="text-xs font-semibold text-[#0F2B21] dark:text-[#F7F1E2] truncate">
+                          {conv.pinned ? '★ ' : ''}
+                          {conv.title}
+                        </p>
+                        <p className="text-[10px] text-[#526258] dark:text-[#A6B9AF]">
+                          {conv.mode} · {conv.messages.length} msgs
+                        </p>
+                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = savedConvs.map((c) =>
+                              c.id === conv.id ? { ...c, pinned: !c.pinned } : c
+                            );
+                            setSavedConvs(next);
+                            saveSavedConversations(next);
+                          }}
+                          aria-label={conv.pinned ? 'Unpin conversation' : 'Pin conversation'}
+                          className={`min-h-[28px] min-w-[28px] rounded-lg flex items-center justify-center cursor-pointer ${
+                            conv.pinned ? 'text-[#8E6312]' : 'text-[#526258] dark:text-[#A6B9AF]'
+                          }`}
+                        >
+                          <Pin className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = savedConvs.filter((c) => c.id !== conv.id);
+                            setSavedConvs(next);
+                            saveSavedConversations(next);
+                          }}
+                          aria-label="Delete conversation"
+                          className="min-h-[28px] min-w-[28px] rounded-lg flex items-center justify-center text-[#B91C1C] cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Single Search + Voice Ask AI Bar & Compact Controls */}
         <div className="p-3.5 sm:p-5 space-y-2.5">
           <form onSubmit={handleSubmit} className="flex items-center gap-2">
             <div className="relative flex-1 min-w-0">
-              <Search className="w-4 h-4 text-[#0F5149] dark:text-[#74B8AB] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-[#073F2C] dark:text-[#F6DC84] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 ref={searchInputRef}
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Search or ask AI any Islamic question…"
-              className="w-full min-h-[46px] pl-10 pr-9 rounded-xl bg-[#F6F7F5] dark:bg-[#0D1412] border border-black/10 dark:border-white/15 text-sm sm:text-[15px] text-[#17211E] dark:text-[#ECF0EE] placeholder:text-[#56635F]/75 dark:placeholder:text-[#98A6A1]/70 focus:outline-none focus:ring-2 focus:ring-[#0F5149]/35 dark:focus:ring-[#5FA89A]/40"
+              className="w-full min-h-[46px] pl-10 pr-9 rounded-xl bg-[#F8F2E4] dark:bg-[#041710] border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-sm sm:text-[15px] text-[#0F2B21] dark:text-[#F7F1E2] placeholder:text-[#526258]/75 dark:placeholder:text-[#A6B9AF]/70 focus:outline-none focus:ring-2 focus:ring-[#073F2C]/35 dark:focus:ring-[#E6BD58]/40"
             />
             {input && (
               <button
                 type="button"
                 onClick={() => setInput('')}
                 aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#56635F] hover:text-[#17211E] dark:text-[#98A6A1] cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#526258] hover:text-[#0F2B21] dark:text-[#A6B9AF] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -753,7 +881,7 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
             className={`min-h-[46px] min-w-[46px] px-3 rounded-xl flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors shrink-0 cursor-pointer disabled:opacity-50 ${
               isRecording
                 ? 'bg-[#B91C1C] text-white animate-pulse'
-                : 'bg-[#E7F0EE] dark:bg-[#5FA89A]/20 text-[#0F5149] dark:text-[#74B8AB] hover:bg-[#D7E6E2] dark:hover:bg-[#5FA89A]/30'
+                : 'bg-[#E6EFE9] dark:bg-[#E6BD58]/20 text-[#073F2C] dark:text-[#F6DC84] hover:bg-[#D8E6DD] dark:hover:bg-[#E6BD58]/30'
             }`}
           >
             {isTranscribing ? (
@@ -769,7 +897,7 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
             <button
               type="button"
               onClick={handleStopStream}
-              className="min-h-[46px] px-4 rounded-xl bg-[#17211E] dark:bg-[#ECF0EE] text-white dark:text-[#0D1412] text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+              className="min-h-[46px] px-4 rounded-xl bg-[#0F2B21] dark:bg-[#F7F1E2] text-white dark:text-[#041710] text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
             >
               <Square className="w-3.5 h-3.5 fill-current" />
               Stop
@@ -778,7 +906,7 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
             <button
               type="submit"
               disabled={!input.trim()}
-              className="min-h-[46px] px-4 sm:px-5 rounded-xl bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412] text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-45 shrink-0 cursor-pointer"
+              className="min-h-[46px] px-4 sm:px-5 rounded-xl bg-[#073F2C] hover:bg-[#052E20] dark:bg-[#E6BD58] dark:hover:bg-[#F6DC84] text-white dark:text-[#041710] text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-45 shrink-0 cursor-pointer"
             >
               <Send className="w-4 h-4" />
               Ask
@@ -789,7 +917,7 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
           <div className="min-h-[20px]">
             {voiceNote && (
-              <p className="text-xs font-medium text-[#0F5149] dark:text-[#74B8AB] inline-flex items-center gap-2">
+              <p className="text-xs font-medium text-[#073F2C] dark:text-[#F6DC84] inline-flex items-center gap-2">
                 {isRecording && <span className="w-2 h-2 rounded-full bg-[#B91C1C] animate-pulse" />}
                 {voiceNote}
               </p>
@@ -801,8 +929,8 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
               onClick={() => setUseWebSearch((v) => !v)}
               className={`min-h-[30px] px-2.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 useWebSearch
-                  ? 'bg-[#E7F0EE] dark:bg-[#5FA89A]/20 text-[#0F5149] dark:text-[#74B8AB]'
-                  : 'bg-[#EFF2F0] dark:bg-[#1B2724] text-[#56635F] dark:text-[#98A6A1]'
+                  ? 'bg-[#E6EFE9] dark:bg-[#E6BD58]/20 text-[#073F2C] dark:text-[#F6DC84]'
+                  : 'bg-[#F1E8D3] dark:bg-[#0F3125] text-[#526258] dark:text-[#A6B9AF]'
               }`}
             >
               <Globe className="w-3.5 h-3.5" />
@@ -815,7 +943,7 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
                 setSelectedVoice(e.target.value as AiVoiceId);
               }}
               aria-label="Choose AI voice"
-              className="min-h-[30px] px-2 rounded-lg bg-[#EFF2F0] dark:bg-[#1B2724] text-xs font-medium text-[#32403C] dark:text-[#CFD7D4] border border-black/[0.06] dark:border-white/[0.08] focus:outline-none focus:ring-2 focus:ring-[#0F5149]/30 cursor-pointer"
+              className="min-h-[30px] px-2 rounded-lg bg-[#F1E8D3] dark:bg-[#0F3125] text-xs font-medium text-[#234135] dark:text-[#E5DEC9] border border-[#C9962F]/18 dark:border-[#E6BD58]/16 focus:outline-none focus:ring-2 focus:ring-[#073F2C]/30 cursor-pointer"
             >
               {VOICE_OPTIONS.map((v) => (
                 <option key={v.id} value={v.id}>
@@ -832,8 +960,8 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
               }}
               className={`min-h-[30px] px-2.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 autoSpeak
-                  ? 'bg-[#E7F0EE] dark:bg-[#5FA89A]/20 text-[#0F5149] dark:text-[#74B8AB]'
-                  : 'bg-[#EFF2F0] dark:bg-[#1B2724] text-[#56635F] dark:text-[#98A6A1]'
+                  ? 'bg-[#E6EFE9] dark:bg-[#E6BD58]/20 text-[#073F2C] dark:text-[#F6DC84]'
+                  : 'bg-[#F1E8D3] dark:bg-[#0F3125] text-[#526258] dark:text-[#A6B9AF]'
               }`}
             >
               <Volume2 className="w-3.5 h-3.5" />
@@ -845,7 +973,7 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
 
         {/* Conversation Area inside the same unified card */}
         {(messages.length > 0 || errorMsg) && (
-          <div className="border-t border-black/[0.06] dark:border-white/[0.08] p-4 sm:p-6 space-y-5 overflow-y-auto max-h-[62vh]">
+          <div className="border-t border-[#C9962F]/18 dark:border-[#E6BD58]/16 p-4 sm:p-6 space-y-5 overflow-y-auto max-h-[62vh]">
             {messages.map((msg) => {
               const saved = bookmarks.some((b) => b.id === msg.id);
               const isSpeakingThis = speakingMsgId === msg.id;
@@ -856,18 +984,18 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
                   className={
                     msg.role === 'user'
                       ? 'flex justify-end'
-                      : 'border-b border-black/[0.06] dark:border-white/[0.08] pb-5 last:border-b-0 last:pb-0'
+                      : 'border-b border-[#C9962F]/18 dark:border-[#E6BD58]/16 pb-5 last:border-b-0 last:pb-0'
                   }
                 >
                   {msg.role === 'user' ? (
-                    <div className="max-w-[85%] rounded-2xl rounded-br-md bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412] px-4 py-3 text-[15px] leading-relaxed">
+                    <div className="max-w-[85%] rounded-2xl rounded-br-md bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710] px-4 py-3 text-[15px] leading-relaxed">
                       {msg.content}
                     </div>
                   ) : (
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2 text-xs text-[#56635F] dark:text-[#98A6A1]">
-                        <span className="font-medium text-[#0F5149] dark:text-[#74B8AB]">
-                          Deen Islam World Hub · {msg.timestamp}
+                      <div className="flex items-center justify-between gap-2 text-xs text-[#526258] dark:text-[#A6B9AF]">
+                        <span className="font-medium text-[#073F2C] dark:text-[#F6DC84]">
+                          Islamic AI Hub · {msg.timestamp}
                         </span>
                         {msg.content && (
                           <div className="flex items-center gap-1">
@@ -877,8 +1005,8 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
                               aria-label={isSpeakingThis ? 'Stop voice answer' : 'Listen to answer'}
                               className={`min-h-[34px] px-2.5 rounded-lg inline-flex items-center gap-1 text-xs font-medium transition-colors cursor-pointer ${
                                 isSpeakingThis
-                                  ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412]'
-                                  : 'hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] text-[#0F5149] dark:text-[#74B8AB]'
+                                  ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710]'
+                                  : 'hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125] text-[#073F2C] dark:text-[#F6DC84]'
                               }`}
                             >
                               {isLoadingSpeech ? (
@@ -894,10 +1022,10 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
                               type="button"
                               onClick={() => handleCopy(msg.id, msg.content)}
                               aria-label="Copy answer"
-                              className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] transition-colors cursor-pointer"
+                              className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125] transition-colors cursor-pointer"
                             >
                               {copiedId === msg.id ? (
-                                <Check className="w-3.5 h-3.5 text-[#0F5149] dark:text-[#74B8AB]" />
+                                <Check className="w-3.5 h-3.5 text-[#073F2C] dark:text-[#F6DC84]" />
                               ) : (
                                 <Copy className="w-3.5 h-3.5" />
                               )}
@@ -914,11 +1042,11 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
                                 })
                               }
                               aria-label={saved ? 'Remove saved answer' : 'Save answer'}
-                              className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724] transition-colors cursor-pointer"
+                              className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125] transition-colors cursor-pointer"
                             >
                               <Bookmark
                                 className={`w-3.5 h-3.5 ${
-                                  saved ? 'fill-[#967232] text-[#967232] dark:fill-[#C9A45C] dark:text-[#C9A45C]' : ''
+                                  saved ? 'fill-[#8E6312] text-[#8E6312] dark:fill-[#E6BD58] dark:text-[#E6BD58]' : ''
                                 }`}
                               />
                             </button>
@@ -930,7 +1058,7 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
                         <RichText text={msg.content} />
                       ) : (
                         <div
-                          className="inline-flex items-center gap-2 py-0.5 text-sm text-[#56635F] dark:text-[#98A6A1]"
+                          className="inline-flex items-center gap-2 py-0.5 text-sm text-[#526258] dark:text-[#A6B9AF]"
                           role="status"
                           aria-live="polite"
                           aria-label={
@@ -946,15 +1074,15 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
                           </span>
                           <span className="inline-flex items-end gap-1 h-4" aria-hidden="true">
                             <span
-                              className="w-1.5 h-1.5 rounded-full bg-[#0F5149] dark:bg-[#74B8AB] animate-wave-dot"
+                              className="w-1.5 h-1.5 rounded-full bg-[#073F2C] dark:bg-[#F6DC84] animate-wave-dot"
                               style={{ animationDelay: '0ms' }}
                             />
                             <span
-                              className="w-1.5 h-1.5 rounded-full bg-[#0F5149] dark:bg-[#74B8AB] animate-wave-dot"
+                              className="w-1.5 h-1.5 rounded-full bg-[#073F2C] dark:bg-[#F6DC84] animate-wave-dot"
                               style={{ animationDelay: '160ms' }}
                             />
                             <span
-                              className="w-1.5 h-1.5 rounded-full bg-[#0F5149] dark:bg-[#74B8AB] animate-wave-dot"
+                              className="w-1.5 h-1.5 rounded-full bg-[#073F2C] dark:bg-[#F6DC84] animate-wave-dot"
                               style={{ animationDelay: '320ms' }}
                             />
                           </span>
@@ -963,7 +1091,7 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
 
                       {msg.sources && msg.sources.length > 0 && (
                         <div className="pt-2 flex flex-wrap items-center gap-1.5">
-                          <span className="text-[11px] font-medium text-[#56635F] dark:text-[#98A6A1]">
+                          <span className="text-[11px] font-medium text-[#526258] dark:text-[#A6B9AF]">
                             Sources:
                           </span>
                           {msg.sources.map((src) => {
@@ -981,7 +1109,7 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
                                 href={src.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F6F7F5] dark:bg-[#0D1412] border border-black/[0.08] dark:border-white/[0.1] text-[11px] text-[#0F5149] dark:text-[#74B8AB] hover:underline max-w-[200px]"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F8F2E4] dark:bg-[#041710] border border-[#C9962F]/25 dark:border-[#E6BD58]/22 text-[11px] text-[#073F2C] dark:text-[#F6DC84] hover:underline max-w-[200px]"
                               >
                                 <span className="truncate">{label}</span>
                                 <ExternalLink className="w-2.5 h-2.5 shrink-0" />

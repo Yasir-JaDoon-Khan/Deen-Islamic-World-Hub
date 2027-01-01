@@ -1,4 +1,4 @@
-/* Deen Islam World Hub Offline-Capable PWA Service Worker */
+/* Islamic AI Hub Offline-Capable PWA Service Worker */
 const CACHE_PREFIX = 'noor-pwa-';
 const SHELL_CACHE = `${CACHE_PREFIX}shell-v2`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}runtime-v2`;
@@ -182,7 +182,7 @@ async function networkFirstNavigation(request) {
       (await cache.match('/index.html'));
     if (cached) return cached;
     return new Response(
-      '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Deen Islam World Hub — Offline</title><style>body{font-family:system-ui,sans-serif;background:#F6F7F5;color:#17211E;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px;text-align:center}button{background:#0F5149;color:#fff;border:0;border-radius:10px;padding:12px 20px;font-weight:600;cursor:pointer;margin-top:16px}</style></head><body><main><h1>Deen Islam World Hub is offline</h1><p>Reconnect briefly once to cache the app shell for full offline reading, duas, and tasbih.</p><button onclick="location.reload()">Try again</button></main></body></html>',
+      '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Islamic AI Hub — Offline</title><style>body{font-family:system-ui,sans-serif;background:#F6F7F5;color:#17211E;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px;text-align:center}button{background:#0F5149;color:#fff;border:0;border-radius:10px;padding:12px 20px;font-weight:600;cursor:pointer;margin-top:16px}</style></head><body><main><h1>Islamic AI Hub is offline</h1><p>Reconnect briefly once to cache the app shell for full offline reading, duas, and tasbih.</p><button onclick="location.reload()">Try again</button></main></body></html>',
       { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
     );
   }
@@ -227,7 +227,7 @@ async function staleWhileRevalidate(request, cacheName) {
 
 self.addEventListener('push', (event) => {
   let payload = {
-    title: 'Deen Islam World Hub — Daily Reminder',
+    title: 'Islamic AI Hub — Daily Reminder',
     body: 'Take a quiet moment for remembrance and prayer.',
     url: '/',
     tag: 'noor-reminder',

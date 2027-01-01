@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { ViewTab } from '../types';
+import { EXTENDED_WORLD_LANGUAGES } from '../data/extendedLanguages';
 
 export interface WorldLanguage {
   code: string;
@@ -10,7 +11,7 @@ export interface WorldLanguage {
   region: 'South Asia' | 'Middle East' | 'Southeast Asia' | 'Europe' | 'Africa' | 'Central Asia' | 'East Asia' | 'Global';
 }
 
-export const WORLD_LANGUAGES: WorldLanguage[] = [
+const CURATED_WORLD_LANGUAGES: WorldLanguage[] = [
   { code: 'en', name: 'English', nativeName: 'English', flag: '🇬🇧', region: 'Global' },
   { code: 'ur', name: 'Urdu', nativeName: 'اردو', flag: '🇵🇰', rtl: true, region: 'South Asia' },
   { code: 'ar', name: 'Arabic', nativeName: 'العربية', flag: '🇸🇦', rtl: true, region: 'Middle East' },
@@ -129,6 +130,18 @@ export const WORLD_LANGUAGES: WorldLanguage[] = [
   { code: 'eo', name: 'Esperanto', nativeName: 'Esperanto', flag: '🌍', region: 'Global' },
 ];
 
+export const WORLD_LANGUAGES: WorldLanguage[] = [
+  ...CURATED_WORLD_LANGUAGES,
+  ...EXTENDED_WORLD_LANGUAGES.map(([code, name, region]) => ({
+    code,
+    name,
+    nativeName: name,
+    flag: '🌐',
+    rtl: /arabic|urdu|persian|farsi|pashto|sindhi|balochi|kashmiri|hebrew|yiddish|syriac|dhivehi|uyghur/i.test(name),
+    region,
+  })),
+];
+
 export interface UiStrings {
   nav: Record<ViewTab, string>;
   askAi: string;
@@ -164,12 +177,14 @@ const EN_STRINGS: UiStrings = {
     qibla: 'Qibla',
     ask: 'Ask AI',
     saved: 'Saved',
+    hub: 'Learn & Hub',
+    policies: 'Policies',
   },
   askAi: 'Ask AI',
   settings: 'Settings',
   language: 'Language',
   chooseLanguage: 'Choose World Language',
-  searchLanguage: 'Search 100 world languages…',
+  searchLanguage: 'Search 1,000+ world languages…',
   darkMode: 'Dark mode',
   lightMode: 'Light mode',
   duasEyebrow: 'Duas & Daily Remembrance',
@@ -188,7 +203,7 @@ const EN_STRINGS: UiStrings = {
   explain: 'Explain',
 };
 
-const TRANSLATIONS: Record<string, Partial<UiStrings>> = {
+const TRANSLATIONS: Record<string, Partial<Omit<UiStrings, 'nav'>> & { nav?: Partial<Record<ViewTab, string>> }> = {
   ur: {
     nav: {
       today: 'آج',

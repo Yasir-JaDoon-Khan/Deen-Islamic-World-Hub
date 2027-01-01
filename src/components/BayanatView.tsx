@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bookmark,
+  Check,
+  Download,
   Globe,
   Loader2,
   Mic,
@@ -9,6 +11,7 @@ import {
   Repeat,
   Search,
   Volume2,
+  WifiOff,
   X,
 } from 'lucide-react';
 import { BookmarkItem } from '../types';
@@ -18,6 +21,13 @@ import {
   type CountryBayanProfile,
   type VerifiedBayanAudio,
 } from '../data/bayanatData';
+import {
+  getOfflineAudioBlobUrl,
+  getSavedOfflineIds,
+  removeAudioOffline,
+  saveAudioOffline,
+  saveBlobOffline,
+} from '../lib/offlineAudio';
 
 interface GeneratedBayan {
   id: string;
@@ -44,6 +54,21 @@ function formatClock(sec: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
+function formatBayanTitle(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.includes(' ') || trimmed.length < 22) return trimmed;
+  return trimmed
+    .replace(/[-_]+/g, ' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/([A-Za-z])(\d{4})/g, '$1 $2')
+    .replace(/\s+/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+function getGeneratedOfflineKey(id: string): string {
+  return `https://local.noor/bayan/${encodeURIComponent(id)}`;
+}
+
 export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBookmark }) => {
   const [selectedCountryId, setSelectedCountryId] = useState<string>('pakistan');
   const [selectedScholar, setSelectedScholar] = useState<string>('all');
@@ -61,6 +86,8 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
   const [activeAudioId, setActiveAudioId] = useState<string | null>(null);
   const [activeAudioTitle, setActiveAudioTitle] = useState('');
   const [activeAudioSub, setActiveAudioSub] = useState('');
+  const [activeRemoteUrl, setActiveRemoteUrl] = useState<string | null>(null);
+  const [activeIsOffline, setActiveIsOffline] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [audioLoading, setAudioLoading] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
@@ -68,14 +95,29 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
   const [duration, setDuration] = useState(0);
   const [repeat, setRepeat] = useState(false);
 
+  // Offline saved bayanat state
+  const [offlineIds, setOfflineIds] = useState<Set<string>>(() => new Set());
+  const [savingIds, setSavingIds] = useState<Set<string>>(() => new Set());
+  const [saveProgress, setSaveProgress] = useState<Record<string, number | null>>({});
+  const [offlineNotice, setOfflineNotice] = useState<string | null>(null);
+
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const ttsCacheRef = useRef<Map<string, string>>(new Map());
+  const activeBlobUrlRef = useRef<string | null>(null);
+  const sourceStageRef = useRef<'offline' | 'direct' | 'proxy' | 'tts'>('direct');
+  const activeRemoteUrlRef = useRef<string | null>(null);
+  const fallbackAttemptedRef = useRef<string | null>(null);
 
   useEffect(() => {
+    void getSavedOfflineIds(VERIFIED_BAYAN_AUDIOS).then((ids) => setOfflineIds(ids));
     const cache = ttsCacheRef.current;
     return () => {
       cache.forEach((url) => URL.revokeObjectURL(url));
       cache.clear();
+      if (activeBlobUrlRef.current) {
+        URL.revokeObjectURL(activeBlobUrlRef.current);
+        activeBlobUrlRef.current = null;
+      }
     };
   }, []);
 
@@ -104,23 +146,32 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
   }, []);
 
   const availableScholars = useMemo(() => {
+    if (selectedCountryId === 'offline') {
+      return Array.from(
+        new Set(VERIFIED_BAYAN_AUDIOS.filter((b) => offlineIds.has(b.id)).map((b) => b.speaker))
+      );
+    }
     if (selectedCountryId === 'all') {
       return Array.from(new Set(VERIFIED_BAYAN_AUDIOS.map((b) => b.speaker)));
     }
     return activeCountry.scholars;
-  }, [activeCountry.scholars, selectedCountryId]);
+  }, [activeCountry.scholars, offlineIds, selectedCountryId]);
 
   const matchingVerifiedAudios = useMemo(() => {
     const q = countrySearch.trim().toLowerCase();
     return VERIFIED_BAYAN_AUDIOS.filter((b) => {
-      const countryMatch =
-        selectedCountryId === 'all' ||
-        b.country.toLowerCase() === activeCountry.country.toLowerCase();
-      if (!countryMatch) return false;
+      if (selectedCountryId === 'offline') {
+        if (!offlineIds.has(b.id)) return false;
+      } else {
+        const countryMatch =
+          selectedCountryId === 'all' ||
+          b.country.toLowerCase() === activeCountry.country.toLowerCase();
+        if (!countryMatch) return false;
+      }
       const scholarMatch = selectedScholar === 'all' || b.speaker === selectedScholar;
       if (!scholarMatch) return false;
       if (!q) return true;
-      if (selectedCountryId !== 'all') return true;
+      if (selectedCountryId !== 'all' && selectedCountryId !== 'offline') return true;
       return (
         b.country.toLowerCase().includes(q) ||
         b.speaker.toLowerCase().includes(q) ||
@@ -129,7 +180,7 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
         b.note.toLowerCase().includes(q)
       );
     });
-  }, [activeCountry.country, countrySearch, selectedCountryId, selectedScholar]);
+  }, [activeCountry.country, countrySearch, offlineIds, selectedCountryId, selectedScholar]);
 
   useEffect(() => {
     setVisibleLimit(30);
@@ -140,7 +191,49 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
     [matchingVerifiedAudios, visibleLimit]
   );
 
-  const playUrl = async (id: string, title: string, subtitle: string, src: string) => {
+  const releaseActiveBlobUrl = () => {
+    if (activeBlobUrlRef.current) {
+      URL.revokeObjectURL(activeBlobUrlRef.current);
+      activeBlobUrlRef.current = null;
+    }
+  };
+
+  const tryProxyFallback = async (remoteUrl: string): Promise<boolean> => {
+    const audio = audioRef.current;
+    if (!audio || !remoteUrl || fallbackAttemptedRef.current === remoteUrl) return false;
+    fallbackAttemptedRef.current = remoteUrl;
+    sourceStageRef.current = 'proxy';
+    const proxied = `/api/audio-proxy?url=${encodeURIComponent(remoteUrl)}`;
+    audio.src = proxied;
+    audio.load();
+    setAudioLoading(true);
+    setAudioError(null);
+    try {
+      await audio.play();
+      setIsPlaying(true);
+      setAudioLoading(false);
+      return true;
+    } catch (err) {
+      const name = err instanceof Error ? err.name : '';
+      if (name === 'AbortError') return true;
+      setIsPlaying(false);
+      setAudioLoading(false);
+      return false;
+    }
+  };
+
+  const playUrl = async (
+    id: string,
+    title: string,
+    subtitle: string,
+    src: string,
+    options?: {
+      remoteUrl?: string | null;
+      stage?: 'offline' | 'direct' | 'proxy' | 'tts';
+      isOffline?: boolean;
+      ownsBlob?: boolean;
+    }
+  ) => {
     const audio = audioRef.current;
     if (!audio) return;
 
@@ -154,8 +247,18 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
     setActiveAudioId(id);
     setActiveAudioTitle(title);
     setActiveAudioSub(subtitle);
+    setActiveRemoteUrl(options?.remoteUrl ?? null);
+    activeRemoteUrlRef.current = options?.remoteUrl ?? null;
+    setActiveIsOffline(Boolean(options?.isOffline));
+    sourceStageRef.current = options?.stage ?? 'direct';
 
-    if (audio.getAttribute('src') !== src) {
+    const switchingTrack = audio.dataset.bayanId !== id || audio.getAttribute('src') !== src;
+    if (switchingTrack) {
+      if (!options?.ownsBlob) {
+        releaseActiveBlobUrl();
+      }
+      fallbackAttemptedRef.current = null;
+      audio.dataset.bayanId = id;
       audio.src = src;
       audio.load();
       setCurrentTime(0);
@@ -166,33 +269,141 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
     try {
       await audio.play();
       setIsPlaying(true);
+      setAudioLoading(false);
     } catch (err) {
       const name = err instanceof Error ? err.name : '';
       if (name === 'AbortError') return;
+
+      // Retry direct remote streams once via same-origin proxy before reporting failure
+      if (options?.stage === 'direct' && options.remoteUrl) {
+        const ok = await tryProxyFallback(options.remoteUrl);
+        if (ok) return;
+      }
+
       setIsPlaying(false);
-      setAudioError('Could not stream audio right now. Please check your connection.');
-    } finally {
       setAudioLoading(false);
+      setAudioError(
+        options?.isOffline
+          ? 'Could not play saved offline audio. Try saving it again.'
+          : 'Could not stream audio right now. Save it offline when connected to play without internet.'
+      );
     }
   };
 
-  const handlePlayVerified = (track: VerifiedBayanAudio) => {
-    void playUrl(
-      track.id,
-      track.title,
-      `${track.flag} ${track.country} · ${track.speaker} · ${track.language}`,
-      track.audioUrl
-    );
+  const handlePlayVerified = async (track: VerifiedBayanAudio) => {
+    if (activeAudioId === track.id && isPlaying) {
+      audioRef.current?.pause();
+      setIsPlaying(false);
+      return;
+    }
+
+    const displayTitle = formatBayanTitle(track.title);
+    const subtitle = `${track.flag} ${track.country} · ${track.speaker} · ${track.language}`;
+
+    // Always prefer saved offline copy first for instant & offline playback
+    const offlineBlobUrl = await getOfflineAudioBlobUrl(track.audioUrl);
+    if (offlineBlobUrl) {
+      releaseActiveBlobUrl();
+      activeBlobUrlRef.current = offlineBlobUrl;
+      void playUrl(track.id, displayTitle, subtitle, offlineBlobUrl, {
+        remoteUrl: track.audioUrl,
+        stage: 'offline',
+        isOffline: true,
+        ownsBlob: true,
+      });
+      return;
+    }
+
+    // If the user is offline and track isn't saved, give an immediate helpful message
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setActiveAudioId(track.id);
+      setActiveAudioTitle(displayTitle);
+      setActiveAudioSub(subtitle);
+      setActiveRemoteUrl(track.audioUrl);
+      activeRemoteUrlRef.current = track.audioUrl;
+      setActiveIsOffline(false);
+      setIsPlaying(false);
+      setAudioLoading(false);
+      setAudioError(
+        'You are offline. Tap Save Offline while connected to listen to this bayan without internet.'
+      );
+      return;
+    }
+
+    void playUrl(track.id, displayTitle, subtitle, track.audioUrl, {
+      remoteUrl: track.audioUrl,
+      stage: 'direct',
+      isOffline: false,
+    });
+  };
+
+  const handleToggleOffline = async (track: VerifiedBayanAudio) => {
+    if (savingIds.has(track.id)) return;
+    setOfflineNotice(null);
+    const displayTitle = formatBayanTitle(track.title);
+
+    if (offlineIds.has(track.id)) {
+      await removeAudioOffline(track.audioUrl);
+      setOfflineIds((prev) => {
+        const next = new Set(prev);
+        next.delete(track.id);
+        return next;
+      });
+      if (activeAudioId === track.id) setActiveIsOffline(false);
+      setOfflineNotice(`Removed "${displayTitle}" from offline storage.`);
+      return;
+    }
+
+    setSavingIds((prev) => new Set(prev).add(track.id));
+    setSaveProgress((prev) => ({ ...prev, [track.id]: 0 }));
+    try {
+      await saveAudioOffline(track.audioUrl, (pct) => {
+        setSaveProgress((prev) => ({ ...prev, [track.id]: pct }));
+      });
+      setOfflineIds((prev) => new Set(prev).add(track.id));
+      if (activeAudioId === track.id) setActiveIsOffline(true);
+      setOfflineNotice(`Saved "${displayTitle}" — ready to play offline anytime.`);
+    } catch (err) {
+      setOfflineNotice(
+        err instanceof Error ? err.message : 'Could not save this bayan offline right now.'
+      );
+    } finally {
+      setSavingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(track.id);
+        return next;
+      });
+      setSaveProgress((prev) => {
+        const next = { ...prev };
+        delete next[track.id];
+        return next;
+      });
+    }
   };
 
   const handleListenGenerated = async (bayan: GeneratedBayan) => {
+    const offlineKey = getGeneratedOfflineKey(bayan.id);
     const cached = ttsCacheRef.current.get(bayan.id);
     if (cached) {
       void playUrl(
         bayan.id,
         bayan.title,
         `${bayan.flag} ${bayan.country} · ${bayan.language} Reminder`,
-        cached
+        cached,
+        { stage: 'tts', isOffline: offlineIds.has(bayan.id) }
+      );
+      return;
+    }
+
+    const savedBlobUrl = await getOfflineAudioBlobUrl(offlineKey);
+    if (savedBlobUrl) {
+      ttsCacheRef.current.set(bayan.id, savedBlobUrl);
+      void playUrl(
+        bayan.id,
+        bayan.title,
+        `${bayan.flag} ${bayan.country} · ${bayan.language} Reminder`,
+        savedBlobUrl,
+        { stage: 'offline', isOffline: true }
       );
       return;
     }
@@ -201,6 +412,9 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
     setActiveAudioId(bayan.id);
     setActiveAudioTitle(bayan.title);
     setActiveAudioSub(`${bayan.flag} ${bayan.country} · ${bayan.language} Reminder`);
+    setActiveRemoteUrl(null);
+    activeRemoteUrlRef.current = null;
+    setActiveIsOffline(false);
     setAudioLoading(true);
 
     try {
@@ -219,11 +433,14 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
       const blob = await resp.blob();
       const blobUrl = URL.createObjectURL(blob);
       ttsCacheRef.current.set(bayan.id, blobUrl);
+      await saveBlobOffline(offlineKey, blob).catch(() => undefined);
+      setOfflineIds((prev) => new Set(prev).add(bayan.id));
       await playUrl(
         bayan.id,
         bayan.title,
         `${bayan.flag} ${bayan.country} · ${bayan.language} Reminder`,
-        blobUrl
+        blobUrl,
+        { stage: 'tts', isOffline: true }
       );
     } catch (err) {
       setAudioLoading(false);
@@ -329,13 +546,31 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
 
   const handleStopAudio = () => {
     audioRef.current?.pause();
-    if (audioRef.current) audioRef.current.currentTime = 0;
+    if (audioRef.current) {
+      audioRef.current.currentTime = 0;
+      delete audioRef.current.dataset.bayanId;
+    }
+    releaseActiveBlobUrl();
     setIsPlaying(false);
     setActiveAudioId(null);
+    setActiveRemoteUrl(null);
+    activeRemoteUrlRef.current = null;
+    setActiveIsOffline(false);
     setCurrentTime(0);
     setDuration(0);
     setAudioError(null);
+    fallbackAttemptedRef.current = null;
   };
+
+  const activeTrackObj = useMemo(
+    () => (activeAudioId ? VERIFIED_BAYAN_AUDIOS.find((b) => b.id === activeAudioId) ?? null : null),
+    [activeAudioId]
+  );
+
+  const savedVerifiedCount = useMemo(
+    () => VERIFIED_BAYAN_AUDIOS.filter((b) => offlineIds.has(b.id)).length,
+    [offlineIds]
+  );
 
   const isGeneratedSaved = generatedBayan
     ? bookmarks.some((b) => b.id === generatedBayan.id)
@@ -349,12 +584,16 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
         preload="none"
         onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+        onCanPlay={() => setAudioLoading(false)}
         onWaiting={() => setAudioLoading(true)}
         onPlaying={() => {
           setAudioLoading(false);
           setIsPlaying(true);
         }}
-        onPause={() => setIsPlaying(false)}
+        onPause={() => {
+          setAudioLoading(false);
+          setIsPlaying(false);
+        }}
         onEnded={() => {
           if (!repeat) {
             setIsPlaying(false);
@@ -362,29 +601,51 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
           }
         }}
         onError={() => {
+          const remote = activeRemoteUrlRef.current;
+          if (sourceStageRef.current === 'direct' && remote) {
+            void tryProxyFallback(remote).then((ok) => {
+              if (!ok) {
+                setAudioLoading(false);
+                setIsPlaying(false);
+                setAudioError(
+                  'Could not stream audio right now. Save it offline when connected to play without internet.'
+                );
+              }
+            });
+            return;
+          }
           setAudioLoading(false);
           setIsPlaying(false);
-          setAudioError('Could not load audio stream right now.');
+          setAudioError(
+            sourceStageRef.current === 'offline'
+              ? 'Could not play saved offline audio. Try saving it again.'
+              : 'Could not stream audio right now. Save it offline when connected to play without internet.'
+          );
         }}
       />
 
       {/* Header */}
-      <div className="border-b border-black/[0.08] dark:border-white/[0.1] pb-5">
-        <p className="text-xs font-medium text-[#0F5149] dark:text-[#74B8AB] mb-1 inline-flex items-center gap-1.5">
+      <div className="border-b border-[#C9962F]/25 dark:border-[#E6BD58]/22 pb-5">
+        <p className="text-xs font-medium text-[#073F2C] dark:text-[#F6DC84] mb-1 inline-flex items-center gap-1.5">
           <Globe className="w-3.5 h-3.5" />
           Global Bayanat · {BAYAN_COUNTRIES.length} Countries · {VERIFIED_BAYAN_AUDIOS.length} Scholar Recordings
         </p>
-        <h1 className="font-display text-3xl sm:text-5xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+        <h1 className="font-display text-3xl sm:text-5xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
           Bayanat of every country
         </h1>
-        <p className="mt-2 text-sm text-[#56635F] dark:text-[#98A6A1] max-w-2xl">
-          Stream full audio bayanat from respected scholars across all {BAYAN_COUNTRIES.length} countries — Pakistan, Afghanistan, Saudi Arabia, India, Bangladesh, UAE, Qatar, Kuwait, Egypt, Turkey, Malaysia, Indonesia, Morocco, Jordan, UK, USA, Canada, South Africa, Nigeria, and Germany — plus on-demand spoken reminders in each country’s local language.
+        <p className="mt-2 text-sm text-[#526258] dark:text-[#A6B9AF] max-w-2xl">
+          Stream full audio bayanat from respected scholars across all {BAYAN_COUNTRIES.length} countries — or tap <strong>Save Offline</strong> on any bayan to listen anytime without internet.
         </p>
+        {offlineNotice && (
+          <p className="mt-2 text-xs font-medium text-[#073F2C] dark:text-[#F6DC84]" role="status">
+            {offlineNotice}
+          </p>
+        )}
       </div>
 
       {/* Sticky Audio Player */}
       {activeAudioId && (
-        <div className="sticky top-[60px] sm:top-[68px] z-20 rounded-2xl bg-[#0F5149] dark:bg-[#16342F] text-white p-4 shadow-lg border border-white/10 space-y-3">
+        <div className="sticky top-[60px] sm:top-[68px] z-20 rounded-2xl bg-[#073F2C] dark:bg-[#16342F] text-white p-4 shadow-lg border border-white/10 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="font-display text-xl sm:text-2xl font-semibold truncate">
@@ -393,6 +654,40 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
               <p className="text-xs text-white/75 truncate">{activeAudioSub}</p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
+              {activeTrackObj && (
+                <button
+                  type="button"
+                  onClick={() => void handleToggleOffline(activeTrackObj)}
+                  disabled={savingIds.has(activeTrackObj.id)}
+                  aria-label={
+                    offlineIds.has(activeTrackObj.id)
+                      ? 'Saved offline — tap to remove'
+                      : 'Save bayan offline'
+                  }
+                  className={`min-h-[36px] px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-70 ${
+                    offlineIds.has(activeTrackObj.id)
+                      ? 'bg-[#E2C27E] text-[#041710]'
+                      : 'bg-white/15 hover:bg-white/25 text-white'
+                  }`}
+                >
+                  {savingIds.has(activeTrackObj.id) ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : offlineIds.has(activeTrackObj.id) ? (
+                    <Check className="w-3.5 h-3.5" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5" />
+                  )}
+                  <span className="hidden sm:inline">
+                    {savingIds.has(activeTrackObj.id)
+                      ? saveProgress[activeTrackObj.id] != null
+                        ? `${saveProgress[activeTrackObj.id]}%`
+                        : 'Saving…'
+                      : offlineIds.has(activeTrackObj.id)
+                        ? 'Offline'
+                        : 'Save'}
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -401,12 +696,14 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
                   if (isPlaying) {
                     audio.pause();
                     setIsPlaying(false);
+                  } else if (activeTrackObj) {
+                    void handlePlayVerified(activeTrackObj);
                   } else {
                     void audio.play().catch(() => setIsPlaying(false));
                   }
                 }}
                 aria-label={isPlaying ? 'Pause bayan' : 'Play bayan'}
-                className="min-h-[40px] min-w-[40px] rounded-full bg-white text-[#0F5149] hover:bg-[#EFF2F0] flex items-center justify-center cursor-pointer"
+                className="min-h-[40px] min-w-[40px] rounded-full bg-white text-[#073F2C] hover:bg-[#F1E8D3] flex items-center justify-center cursor-pointer"
               >
                 {audioLoading ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -421,7 +718,7 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
                 onClick={() => setRepeat((v) => !v)}
                 aria-label="Toggle repeat"
                 className={`min-h-[36px] min-w-[36px] rounded-lg flex items-center justify-center cursor-pointer ${
-                  repeat ? 'bg-[#E2C27E] text-[#0D1412]' : 'bg-white/10 hover:bg-white/20 text-white'
+                  repeat ? 'bg-[#E2C27E] text-[#041710]' : 'bg-white/10 hover:bg-white/20 text-white'
                 }`}
               >
                 <Repeat className="w-3.5 h-3.5" />
@@ -452,24 +749,60 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
               {formatClock(currentTime)} / {formatClock(duration)}
             </span>
           </div>
-          {audioError && <p className="text-xs text-[#FCA5A5]">{audioError}</p>}
+          {activeIsOffline && !audioError && (
+            <p className="text-[11px] text-[#E2C27E] inline-flex items-center gap-1.5">
+              <WifiOff className="w-3 h-3" />
+              Playing offline from your device
+            </p>
+          )}
+          {audioError && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-[#FCA5A5]">{audioError}</p>
+              {activeRemoteUrl && activeTrackObj && !offlineIds.has(activeTrackObj.id) && (
+                <button
+                  type="button"
+                  onClick={() => void handleToggleOffline(activeTrackObj)}
+                  disabled={savingIds.has(activeTrackObj.id)}
+                  className="text-[11px] font-semibold text-[#E2C27E] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Download className="w-3 h-3" />
+                  Save offline
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
 
       {/* Search & Country Strip */}
       <div className="space-y-3">
         <div className="relative max-w-lg">
-          <Search className="w-4 h-4 text-[#56635F] dark:text-[#98A6A1] absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#526258] dark:text-[#A6B9AF] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={countrySearch}
             onChange={(e) => setCountrySearch(e.target.value)}
             placeholder="Search country, scholar, or language (e.g. Tariq Jameel, Mufti Menk, Egypt)…"
-            className="w-full min-h-[42px] pl-10 pr-4 rounded-xl bg-white dark:bg-[#141E1B] border border-black/10 dark:border-white/15 text-sm text-[#17211E] dark:text-[#ECF0EE] placeholder:text-[#56635F]/75 focus:outline-none focus:ring-2 focus:ring-[#0F5149]/30"
+            className="w-full min-h-[42px] pl-10 pr-4 rounded-xl bg-[#FFFDF7] dark:bg-[#09241B] border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-sm text-[#0F2B21] dark:text-[#F7F1E2] placeholder:text-[#526258]/75 focus:outline-none focus:ring-2 focus:ring-[#073F2C]/30"
           />
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedCountryId('offline');
+              setSelectedScholar('all');
+            }}
+            className={`min-h-[36px] px-3.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+              selectedCountryId === 'offline'
+                ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710] border-transparent'
+                : 'bg-[#FFFDF7] dark:bg-[#09241B] text-[#234135] dark:text-[#E5DEC9] border-[#C9962F]/28 dark:border-[#E6BD58]/25 hover:border-[#073F2C]/50'
+            }`}
+          >
+            <WifiOff className="w-3.5 h-3.5" />
+            Offline · {savedVerifiedCount}
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -478,8 +811,8 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
             }}
             className={`min-h-[36px] px-3.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
               selectedCountryId === 'all'
-                ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412] border-transparent'
-                : 'bg-white dark:bg-[#141E1B] text-[#32403C] dark:text-[#CFD7D4] border-black/10 dark:border-white/15 hover:border-[#0F5149]/50'
+                ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710] border-transparent'
+                : 'bg-[#FFFDF7] dark:bg-[#09241B] text-[#234135] dark:text-[#E5DEC9] border-[#C9962F]/28 dark:border-[#E6BD58]/25 hover:border-[#073F2C]/50'
             }`}
           >
             🌍 All {BAYAN_COUNTRIES.length} Countries · {VERIFIED_BAYAN_AUDIOS.length}
@@ -497,8 +830,8 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
                 }}
                 className={`min-h-[36px] px-3.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412] border-transparent'
-                    : 'bg-white dark:bg-[#141E1B] text-[#32403C] dark:text-[#CFD7D4] border-black/10 dark:border-white/15 hover:border-[#0F5149]/50'
+                    ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710] border-transparent'
+                    : 'bg-[#FFFDF7] dark:bg-[#09241B] text-[#234135] dark:text-[#E5DEC9] border-[#C9962F]/28 dark:border-[#E6BD58]/25 hover:border-[#073F2C]/50'
                 }`}
               >
                 {c.flag} {c.country} · {audioCount}
@@ -509,23 +842,29 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
       </div>
 
       {/* Selected Country Bayanat Section */}
-      <section className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] p-5 sm:p-7 space-y-5">
+      <section className="bg-[#FFFDF7] dark:bg-[#09241B] rounded-2xl border border-[#C9962F]/25 dark:border-[#E6BD58]/22 p-5 sm:p-7 space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-medium text-[#967232] dark:text-[#C9A45C]">
-              {selectedCountryId === 'all'
-                ? `🌍 All ${BAYAN_COUNTRIES.length} Countries · Worldwide Scholars`
-                : `${activeCountry.flag} ${activeCountry.country} · ${activeCountry.language}`}
+            <p className="text-xs font-medium text-[#8E6312] dark:text-[#E6BD58]">
+              {selectedCountryId === 'offline'
+                ? `Saved on this device · ${savedVerifiedCount} offline bayanat`
+                : selectedCountryId === 'all'
+                  ? `🌍 All ${BAYAN_COUNTRIES.length} Countries · Worldwide Scholars`
+                  : `${activeCountry.flag} ${activeCountry.country} · ${activeCountry.language}`}
             </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
-              {selectedCountryId === 'all'
-                ? 'World Scholar Bayanat'
-                : `${activeCountry.country} Bayanat`}
+            <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
+              {selectedCountryId === 'offline'
+                ? 'Offline Bayanat'
+                : selectedCountryId === 'all'
+                  ? 'World Scholar Bayanat'
+                  : `${activeCountry.country} Bayanat`}
             </h2>
-            <p className="text-xs sm:text-sm text-[#56635F] dark:text-[#98A6A1] mt-0.5">
-              {selectedCountryId === 'all'
-                ? 'Browse every scholar recording across all countries or filter by speaker below.'
-                : activeCountry.traditionNote}
+            <p className="text-xs sm:text-sm text-[#526258] dark:text-[#A6B9AF] mt-0.5">
+              {selectedCountryId === 'offline'
+                ? 'Saved bayanat play anytime without an internet connection.'
+                : selectedCountryId === 'all'
+                  ? 'Browse every scholar recording across all countries or filter by speaker below.'
+                  : activeCountry.traditionNote}
             </p>
           </div>
         </div>
@@ -533,7 +872,7 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
         {/* Scholar Filter Row */}
         {availableScholars.length > 0 && (
           <div className="space-y-2">
-            <p className="text-xs font-semibold text-[#56635F] dark:text-[#98A6A1]">
+            <p className="text-xs font-semibold text-[#526258] dark:text-[#A6B9AF]">
               {selectedCountryId === 'all'
                 ? 'Filter by Scholar'
                 : `Scholars from ${activeCountry.country}`}
@@ -544,8 +883,8 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
                 onClick={() => setSelectedScholar('all')}
                 className={`min-h-[32px] px-3 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
                   selectedScholar === 'all'
-                    ? 'bg-[#E7F0EE] dark:bg-[#5FA89A]/20 text-[#0F5149] dark:text-[#74B8AB] border-[#0F5149]/35 dark:border-[#5FA89A]/40'
-                    : 'bg-transparent text-[#56635F] dark:text-[#98A6A1] border-black/10 dark:border-white/15 hover:border-[#0F5149]/40'
+                    ? 'bg-[#E6EFE9] dark:bg-[#E6BD58]/20 text-[#073F2C] dark:text-[#F6DC84] border-[#073F2C]/35 dark:border-[#E6BD58]/40'
+                    : 'bg-transparent text-[#526258] dark:text-[#A6B9AF] border-[#C9962F]/28 dark:border-[#E6BD58]/25 hover:border-[#073F2C]/40'
                 }`}
               >
                 All Scholars
@@ -559,8 +898,8 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
                     onClick={() => setSelectedScholar(scholar)}
                     className={`min-h-[32px] px-3 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-[#E7F0EE] dark:bg-[#5FA89A]/20 text-[#0F5149] dark:text-[#74B8AB] border-[#0F5149]/35 dark:border-[#5FA89A]/40'
-                        : 'bg-transparent text-[#32403C] dark:text-[#CFD7D4] border-black/10 dark:border-white/15 hover:border-[#0F5149]/40'
+                        ? 'bg-[#E6EFE9] dark:bg-[#E6BD58]/20 text-[#073F2C] dark:text-[#F6DC84] border-[#073F2C]/35 dark:border-[#E6BD58]/40'
+                        : 'bg-transparent text-[#234135] dark:text-[#E5DEC9] border-[#C9962F]/28 dark:border-[#E6BD58]/25 hover:border-[#073F2C]/40'
                     }`}
                   >
                     {scholar}
@@ -574,47 +913,91 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
         {/* Verified MP3 Audio Bayanat */}
         {matchingVerifiedAudios.length > 0 && (
           <div className="space-y-3">
-            <p className="text-xs font-semibold text-[#0F5149] dark:text-[#74B8AB]">
-              Full Audio Bayanat ({matchingVerifiedAudios.length}) · Direct MP3 Streams
+            <p className="text-xs font-semibold text-[#073F2C] dark:text-[#F6DC84]">
+              {selectedCountryId === 'offline'
+                ? `Ready to Play Offline (${matchingVerifiedAudios.length})`
+                : `Full Audio Bayanat (${matchingVerifiedAudios.length}) · Stream or Play Offline`}
             </p>
-            <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08] rounded-xl border border-black/[0.07] dark:border-white/[0.1] overflow-hidden">
+            <div className="divide-y divide-[#C9962F]/18 dark:divide-[#E6BD58]/18 rounded-xl border border-black/[0.07] dark:border-white/[0.1] overflow-hidden">
               {visibleVerifiedAudios.map((track) => {
                 const active = activeAudioId === track.id;
+                const isSaved = offlineIds.has(track.id);
+                const isSaving = savingIds.has(track.id);
+                const pct = saveProgress[track.id];
+                const displayTitle = formatBayanTitle(track.title);
                 return (
                   <div
                     key={track.id}
                     className={`p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                      active ? 'bg-[#E7F0EE]/60 dark:bg-[#5FA89A]/10' : ''
+                      active ? 'bg-[#E6EFE9]/60 dark:bg-[#E6BD58]/10' : ''
                     }`}
                   >
                     <div className="min-w-0 space-y-0.5">
-                      <p className="text-sm font-semibold text-[#17211E] dark:text-[#ECF0EE]">
-                        {track.title}
+                      <p className="text-sm font-semibold text-[#0F2B21] dark:text-[#F7F1E2] break-words">
+                        {displayTitle}
                       </p>
-                      <p className="text-xs text-[#56635F] dark:text-[#98A6A1]">
+                      <p className="text-xs text-[#526258] dark:text-[#A6B9AF]">
                         {track.flag}{' '}
-                        {selectedCountryId === 'all' ? `${track.country} · ` : ''}
+                        {selectedCountryId === 'all' || selectedCountryId === 'offline'
+                          ? `${track.country} · `
+                          : ''}
                         {track.speaker} · {track.language} — {track.note}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handlePlayVerified(track)}
-                      className={`min-h-[38px] px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
-                        active && isPlaying
-                          ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412]'
-                          : 'bg-[#E7F0EE] dark:bg-[#5FA89A]/15 text-[#0F5149] dark:text-[#74B8AB] hover:bg-[#D7E6E2]'
-                      }`}
-                    >
-                      {active && audioLoading ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : active && isPlaying ? (
-                        <Pause className="w-3.5 h-3.5 fill-current" />
-                      ) : (
-                        <Play className="w-3.5 h-3.5 fill-current" />
-                      )}
-                      {active && isPlaying ? 'Pause' : 'Play Bayan'}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => void handlePlayVerified(track)}
+                        className={`min-h-[38px] px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                          active && isPlaying
+                            ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710]'
+                            : 'bg-[#E6EFE9] dark:bg-[#E6BD58]/15 text-[#073F2C] dark:text-[#F6DC84] hover:bg-[#D8E6DD]'
+                        }`}
+                      >
+                        {active && audioLoading ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : active && isPlaying ? (
+                          <Pause className="w-3.5 h-3.5 fill-current" />
+                        ) : (
+                          <Play className="w-3.5 h-3.5 fill-current" />
+                        )}
+                        {active && isPlaying
+                          ? 'Pause'
+                          : isSaved
+                            ? 'Play Offline'
+                            : 'Play Bayan'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleOffline(track)}
+                        disabled={isSaving}
+                        aria-label={
+                          isSaved
+                            ? `Remove ${displayTitle} from offline storage`
+                            : `Save ${displayTitle} for offline playback`
+                        }
+                        className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 border transition-colors cursor-pointer disabled:opacity-70 ${
+                          isSaved
+                            ? 'bg-[#8E6312]/10 dark:bg-[#E6BD58]/15 text-[#7A5B23] dark:text-[#E2C27E] border-[#8E6312]/30 dark:border-[#E6BD58]/30'
+                            : 'bg-transparent text-[#526258] dark:text-[#A6B9AF] border-[#C9962F]/28 dark:border-[#E6BD58]/25 hover:border-[#073F2C]/40 hover:text-[#073F2C] dark:hover:text-[#F6DC84]'
+                        }`}
+                      >
+                        {isSaving ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : isSaved ? (
+                          <Check className="w-3.5 h-3.5" />
+                        ) : (
+                          <Download className="w-3.5 h-3.5" />
+                        )}
+                        {isSaving
+                          ? pct != null
+                            ? `${pct}%`
+                            : 'Saving…'
+                          : isSaved
+                            ? 'Saved Offline'
+                            : 'Save Offline'}
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -624,7 +1007,7 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
                 <button
                   type="button"
                   onClick={() => setVisibleLimit((n) => n + 30)}
-                  className="min-h-[40px] px-5 rounded-xl bg-[#E7F0EE] dark:bg-[#5FA89A]/15 text-[#0F5149] dark:text-[#74B8AB] hover:bg-[#D7E6E2] dark:hover:bg-[#5FA89A]/25 text-xs font-semibold cursor-pointer"
+                  className="min-h-[40px] px-5 rounded-xl bg-[#E6EFE9] dark:bg-[#E6BD58]/15 text-[#073F2C] dark:text-[#F6DC84] hover:bg-[#D8E6DD] dark:hover:bg-[#E6BD58]/25 text-xs font-semibold cursor-pointer"
                 >
                   Show more bayanat ({matchingVerifiedAudios.length - visibleLimit} remaining)
                 </button>
@@ -634,15 +1017,31 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
         )}
 
         {matchingVerifiedAudios.length === 0 && (
-          <p className="text-sm text-[#56635F] dark:text-[#98A6A1] py-4">
-            No recordings match that filter yet. Try clearing the search or picking another scholar.
-          </p>
+          <div className="py-6 space-y-2">
+            <p className="text-sm text-[#526258] dark:text-[#A6B9AF]">
+              {selectedCountryId === 'offline'
+                ? 'No bayanat saved offline yet. Open any country and tap "Save Offline" on a bayan to listen anytime without internet.'
+                : 'No recordings match that filter yet. Try clearing the search or picking another scholar.'}
+            </p>
+            {selectedCountryId === 'offline' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCountryId('all');
+                  setSelectedScholar('all');
+                }}
+                className="min-h-[36px] px-4 rounded-xl bg-[#E6EFE9] dark:bg-[#E6BD58]/15 text-[#073F2C] dark:text-[#F6DC84] text-xs font-semibold cursor-pointer"
+              >
+                Browse All Bayanat
+              </button>
+            )}
+          </div>
         )}
 
         {/* Spoken On-Demand Reminders in Native Language */}
-        {selectedCountryId !== 'all' && (
+        {selectedCountryId !== 'all' && selectedCountryId !== 'offline' && (
           <div className="space-y-3">
-            <p className="text-xs font-semibold text-[#0F5149] dark:text-[#74B8AB]">
+            <p className="text-xs font-semibold text-[#073F2C] dark:text-[#F6DC84]">
               Tap any topic to open &amp; listen in {activeCountry.language}
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -662,15 +1061,15 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
                       activeCountry.traditionNote
                     )
                   }
-                  className="p-4 rounded-xl border border-black/[0.08] dark:border-white/[0.1] hover:border-[#0F5149] dark:hover:border-[#5FA89A] bg-[#F6F7F5]/60 dark:bg-[#0D1412]/50 text-left flex items-center justify-between gap-3 transition-colors disabled:opacity-50 cursor-pointer"
+                  className="p-4 rounded-xl border border-[#C9962F]/25 dark:border-[#E6BD58]/22 hover:border-[#073F2C] dark:hover:border-[#E6BD58] bg-[#F8F2E4]/60 dark:bg-[#041710]/50 text-left flex items-center justify-between gap-3 transition-colors disabled:opacity-50 cursor-pointer"
                 >
                   <span
                     dir={activeCountry.rtl ? 'rtl' : 'ltr'}
-                    className="text-sm font-medium text-[#17211E] dark:text-[#ECF0EE]"
+                    className="text-sm font-medium text-[#0F2B21] dark:text-[#F7F1E2]"
                   >
                     {topic}
                   </span>
-                  <span className="w-8 h-8 rounded-full bg-[#E7F0EE] dark:bg-[#5FA89A]/20 text-[#0F5149] dark:text-[#74B8AB] flex items-center justify-center shrink-0">
+                  <span className="w-8 h-8 rounded-full bg-[#E6EFE9] dark:bg-[#E6BD58]/20 text-[#073F2C] dark:text-[#F6DC84] flex items-center justify-center shrink-0">
                     <Mic className="w-3.5 h-3.5" />
                   </span>
                 </button>
@@ -680,7 +1079,7 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
         )}
 
         {generating && (
-          <div className="p-5 rounded-xl bg-[#E7F0EE]/60 dark:bg-[#5FA89A]/10 flex items-center gap-3 text-sm text-[#0F5149] dark:text-[#74B8AB]">
+          <div className="p-5 rounded-xl bg-[#E6EFE9]/60 dark:bg-[#E6BD58]/10 flex items-center gap-3 text-sm text-[#073F2C] dark:text-[#F6DC84]">
             <Loader2 className="w-4 h-4 animate-spin shrink-0" />
             Preparing a calm bayan reminder in {activeCountry.language}…
           </div>
@@ -692,15 +1091,15 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
 
         {/* Active Generated Bayan Reader + Play Audio */}
         {generatedBayan && (
-          <article className="rounded-2xl border border-[#0F5149]/25 dark:border-[#5FA89A]/35 bg-[#F6F7F5] dark:bg-[#0D1412] p-5 sm:p-6 space-y-4">
+          <article className="rounded-2xl border border-[#073F2C]/25 dark:border-[#E6BD58]/35 bg-[#F8F2E4] dark:bg-[#041710] p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-medium text-[#967232] dark:text-[#C9A45C]">
+                <p className="text-xs font-medium text-[#8E6312] dark:text-[#E6BD58]">
                   {generatedBayan.flag} {generatedBayan.country} · {generatedBayan.language}
                 </p>
                 <h3
                   dir={generatedBayan.rtl ? 'rtl' : 'ltr'}
-                  className="font-display text-2xl sm:text-3xl font-semibold text-[#17211E] dark:text-[#ECF0EE]"
+                  className="font-display text-2xl sm:text-3xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2]"
                 >
                   {generatedBayan.title}
                 </h3>
@@ -710,7 +1109,7 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
                 <button
                   type="button"
                   onClick={() => void handleListenGenerated(generatedBayan)}
-                  className="min-h-[40px] px-4 rounded-xl bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[40px] px-4 rounded-xl bg-[#073F2C] hover:bg-[#052E20] dark:bg-[#E6BD58] dark:hover:bg-[#F6DC84] text-white dark:text-[#041710] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   {activeAudioId === generatedBayan.id && audioLoading ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -735,12 +1134,12 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
                     })
                   }
                   aria-label={isGeneratedSaved ? 'Remove saved bayan' : 'Save bayan'}
-                  className="min-h-[40px] min-w-[40px] rounded-xl border border-black/10 dark:border-white/15 flex items-center justify-center text-[#56635F] dark:text-[#98A6A1] cursor-pointer"
+                  className="min-h-[40px] min-w-[40px] rounded-xl border border-[#C9962F]/28 dark:border-[#E6BD58]/25 flex items-center justify-center text-[#526258] dark:text-[#A6B9AF] cursor-pointer"
                 >
                   <Bookmark
                     className={`w-4 h-4 ${
                       isGeneratedSaved
-                        ? 'fill-[#967232] text-[#967232] dark:fill-[#C9A45C] dark:text-[#C9A45C]'
+                        ? 'fill-[#8E6312] text-[#8E6312] dark:fill-[#E6BD58] dark:text-[#E6BD58]'
                         : ''
                     }`}
                   />
@@ -750,20 +1149,20 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
 
             <p
               dir={generatedBayan.rtl ? 'rtl' : 'ltr'}
-              className={`text-[15px] leading-relaxed text-[#17211E] dark:text-[#ECF0EE] whitespace-pre-line ${
+              className={`text-[15px] leading-relaxed text-[#0F2B21] dark:text-[#F7F1E2] whitespace-pre-line ${
                 generatedBayan.rtl ? 'font-arabic text-xl leading-[2]' : ''
               }`}
             >
               {generatedBayan.scriptText}
             </p>
 
-            <div className="pt-3 border-t border-black/[0.08] dark:border-white/[0.1] space-y-1.5 text-xs sm:text-sm text-[#56635F] dark:text-[#98A6A1]">
+            <div className="pt-3 border-t border-[#C9962F]/25 dark:border-[#E6BD58]/22 space-y-1.5 text-xs sm:text-sm text-[#526258] dark:text-[#A6B9AF]">
               <p>
-                <strong className="text-[#17211E] dark:text-[#ECF0EE]">English Summary:</strong>{' '}
+                <strong className="text-[#0F2B21] dark:text-[#F7F1E2]">English Summary:</strong>{' '}
                 {generatedBayan.englishSummary}
               </p>
               <p>
-                <strong className="text-[#0F5149] dark:text-[#74B8AB]">Today’s Action:</strong>{' '}
+                <strong className="text-[#073F2C] dark:text-[#F6DC84]">Today’s Action:</strong>{' '}
                 {generatedBayan.takeaway}
               </p>
             </div>
@@ -772,12 +1171,12 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
       </section>
 
       {/* Custom Any Country Bayan Form */}
-      <section className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] p-5 sm:p-7 space-y-4">
+      <section className="bg-[#FFFDF7] dark:bg-[#09241B] rounded-2xl border border-[#C9962F]/25 dark:border-[#E6BD58]/22 p-5 sm:p-7 space-y-4">
         <div>
-          <h2 className="font-display text-2xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+          <h2 className="font-display text-2xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
             Request a Bayan for any other country
           </h2>
-          <p className="text-xs sm:text-sm text-[#56635F] dark:text-[#98A6A1]">
+          <p className="text-xs sm:text-sm text-[#526258] dark:text-[#A6B9AF]">
             Type any country and topic to generate a peaceful spoken reminder in your chosen language.
           </p>
         </div>
@@ -788,13 +1187,13 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
             value={customCountry}
             onChange={(e) => setCustomCountry(e.target.value)}
             placeholder="Country (e.g. France, Bosnia, Somalia)"
-            className="sm:col-span-4 min-h-[42px] px-3.5 rounded-xl bg-[#F6F7F5] dark:bg-[#0D1412] border border-black/10 dark:border-white/15 text-sm text-[#17211E] dark:text-[#ECF0EE] focus:outline-none focus:ring-2 focus:ring-[#0F5149]/30"
+            className="sm:col-span-4 min-h-[42px] px-3.5 rounded-xl bg-[#F8F2E4] dark:bg-[#041710] border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-sm text-[#0F2B21] dark:text-[#F7F1E2] focus:outline-none focus:ring-2 focus:ring-[#073F2C]/30"
           />
           <select
             value={customLanguage}
             onChange={(e) => setCustomLanguage(e.target.value)}
             aria-label="Language"
-            className="sm:col-span-3 min-h-[42px] px-3 rounded-xl bg-[#F6F7F5] dark:bg-[#0D1412] border border-black/10 dark:border-white/15 text-sm text-[#17211E] dark:text-[#ECF0EE] focus:outline-none focus:ring-2 focus:ring-[#0F5149]/30"
+            className="sm:col-span-3 min-h-[42px] px-3 rounded-xl bg-[#F8F2E4] dark:bg-[#041710] border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-sm text-[#0F2B21] dark:text-[#F7F1E2] focus:outline-none focus:ring-2 focus:ring-[#073F2C]/30"
           >
             {[
               'Urdu',
@@ -819,12 +1218,12 @@ export const BayanatView: React.FC<BayanatViewProps> = ({ bookmarks, onToggleBoo
             value={customTopic}
             onChange={(e) => setCustomTopic(e.target.value)}
             placeholder="Topic (e.g. Respect, Barakah, Sabar)"
-            className="sm:col-span-3 min-h-[42px] px-3.5 rounded-xl bg-[#F6F7F5] dark:bg-[#0D1412] border border-black/10 dark:border-white/15 text-sm text-[#17211E] dark:text-[#ECF0EE] focus:outline-none focus:ring-2 focus:ring-[#0F5149]/30"
+            className="sm:col-span-3 min-h-[42px] px-3.5 rounded-xl bg-[#F8F2E4] dark:bg-[#041710] border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-sm text-[#0F2B21] dark:text-[#F7F1E2] focus:outline-none focus:ring-2 focus:ring-[#073F2C]/30"
           />
           <button
             type="submit"
             disabled={generating}
-            className="sm:col-span-2 min-h-[42px] px-4 rounded-xl bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412] text-xs font-semibold transition-colors disabled:opacity-50 whitespace-nowrap cursor-pointer"
+            className="sm:col-span-2 min-h-[42px] px-4 rounded-xl bg-[#073F2C] hover:bg-[#052E20] dark:bg-[#E6BD58] dark:hover:bg-[#F6DC84] text-white dark:text-[#041710] text-xs font-semibold transition-colors disabled:opacity-50 whitespace-nowrap cursor-pointer"
           >
             {generating ? 'Loading…' : 'Open Bayan'}
           </button>

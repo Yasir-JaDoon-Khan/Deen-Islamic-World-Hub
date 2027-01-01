@@ -203,15 +203,15 @@ export const DuasView: React.FC<DuasViewProps> = ({
   return (
     <div className="animate-fade-in space-y-8">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-black/[0.08] dark:border-white/[0.1] pb-6">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#C9962F]/25 dark:border-[#E6BD58]/22 pb-6">
         <div className="max-w-2xl" dir={isRtl ? 'rtl' : 'ltr'}>
-          <p className="text-xs font-medium text-[#0F5149] dark:text-[#74B8AB] mb-2">
+          <p className="text-xs font-medium text-[#073F2C] dark:text-[#F6DC84] mb-2">
             {t.duasEyebrow}
           </p>
-          <h1 className="font-display text-3xl sm:text-5xl font-semibold tracking-tight text-[#17211E] dark:text-[#ECF0EE]">
+          <h1 className="font-display text-3xl sm:text-5xl font-semibold tracking-tight text-[#0F2B21] dark:text-[#F7F1E2]">
             {t.duasHeading}
           </h1>
-          <p className="mt-2 text-[15px] text-[#56635F] dark:text-[#98A6A1]">
+          <p className="mt-2 text-[15px] text-[#526258] dark:text-[#A6B9AF]">
             {t.duasSubtitle}
           </p>
         </div>
@@ -219,7 +219,7 @@ export const DuasView: React.FC<DuasViewProps> = ({
         <button
           type="button"
           onClick={() => setShowTranslit((v) => !v)}
-          className="min-h-[40px] px-4 py-2 rounded-lg border border-black/10 dark:border-white/15 text-xs font-medium text-[#17211E] dark:text-[#ECF0EE] bg-white dark:bg-[#141E1B] self-start md:self-auto whitespace-nowrap shrink-0 cursor-pointer"
+          className="min-h-[40px] px-4 py-2 rounded-lg border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs font-medium text-[#0F2B21] dark:text-[#F7F1E2] bg-[#FFFDF7] dark:bg-[#09241B] self-start md:self-auto whitespace-nowrap shrink-0 cursor-pointer"
         >
           {t.transliteration} {showTranslit ? 'On' : 'Off'}
         </button>
@@ -232,13 +232,13 @@ export const DuasView: React.FC<DuasViewProps> = ({
       )}
 
       {/* AI Personal Dua Finder */}
-      <section className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] p-6 sm:p-8 space-y-5">
+      <section className="bg-[#FFFDF7] dark:bg-[#09241B] rounded-2xl border border-[#C9962F]/25 dark:border-[#E6BD58]/22 p-6 sm:p-8 space-y-5">
         <div className="space-y-1" dir={isRtl ? 'rtl' : 'ltr'}>
-          <h2 className="font-display text-2xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+          <h2 className="font-display text-2xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
             {t.duasFinderTitle}
           </h2>
-          <p className="text-sm text-[#56635F] dark:text-[#98A6A1]">
-            Describe what you are feeling or facing, and Deen Islam World Hub will prepare a written dua with Arabic, transliteration, and meaning.
+          <p className="text-sm text-[#526258] dark:text-[#A6B9AF]">
+            Describe what you are feeling or facing, and Islamic AI Hub will prepare a written dua with Arabic, transliteration, and meaning.
           </p>
         </div>
 
@@ -248,12 +248,12 @@ export const DuasView: React.FC<DuasViewProps> = ({
             value={situation}
             onChange={(e) => setSituation(e.target.value)}
             placeholder={t.duasFinderPlaceholder}
-            className="flex-1 min-h-[46px] px-4 rounded-xl bg-[#F6F7F5] dark:bg-[#0D1412] border border-black/10 dark:border-white/15 text-sm text-[#17211E] dark:text-[#ECF0EE] placeholder:text-[#56635F]/75 dark:placeholder:text-[#98A6A1]/70 focus:outline-none focus:ring-2 focus:ring-[#0F5149]/35 dark:focus:ring-[#5FA89A]/40"
+            className="flex-1 min-h-[46px] px-4 rounded-xl bg-[#F8F2E4] dark:bg-[#041710] border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-sm text-[#0F2B21] dark:text-[#F7F1E2] placeholder:text-[#526258]/75 dark:placeholder:text-[#A6B9AF]/70 focus:outline-none focus:ring-2 focus:ring-[#073F2C]/35 dark:focus:ring-[#E6BD58]/40"
           />
           <button
             type="submit"
             disabled={aiLoading || !situation.trim()}
-            className="min-h-[46px] px-6 rounded-xl bg-[#0F5149] hover:bg-[#0B3F39] dark:bg-[#5FA89A] dark:hover:bg-[#74B8AB] text-white dark:text-[#0D1412] text-sm font-semibold transition-colors disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[46px] px-6 rounded-xl bg-[#073F2C] hover:bg-[#052E20] dark:bg-[#E6BD58] dark:hover:bg-[#F6DC84] text-white dark:text-[#041710] text-sm font-semibold transition-colors disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
           >
             {aiLoading ? 'Preparing dua…' : t.duasFindBtn}
           </button>
@@ -264,13 +264,13 @@ export const DuasView: React.FC<DuasViewProps> = ({
         )}
 
         {aiDua && (
-          <div className="pt-5 border-t border-black/[0.08] dark:border-white/[0.1] space-y-4">
+          <div className="pt-5 border-t border-[#C9962F]/25 dark:border-[#E6BD58]/22 space-y-4">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs text-[#56635F] dark:text-[#98A6A1] mb-0.5">
+                <p className="text-xs text-[#526258] dark:text-[#A6B9AF] mb-0.5">
                   AI Recommendation · {aiDua.source}
                 </p>
-                <h3 className="font-display text-2xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+                <h3 className="font-display text-2xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
                   {aiDua.title}
                 </h3>
               </div>
@@ -284,10 +284,10 @@ export const DuasView: React.FC<DuasViewProps> = ({
                     )
                   }
                   aria-label="Copy generated dua"
-                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#56635F] dark:text-[#98A6A1] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724]"
+                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#526258] dark:text-[#A6B9AF] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125]"
                 >
                   {copiedId === 'ai-dua' ? (
-                    <Check className="w-4 h-4 text-[#0F5149] dark:text-[#74B8AB]" />
+                    <Check className="w-4 h-4 text-[#073F2C] dark:text-[#F6DC84]" />
                   ) : (
                     <Copy className="w-4 h-4" />
                   )}
@@ -306,12 +306,12 @@ export const DuasView: React.FC<DuasViewProps> = ({
                     })
                   }
                   aria-label="Save generated dua"
-                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#56635F] dark:text-[#98A6A1] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724]"
+                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#526258] dark:text-[#A6B9AF] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125]"
                 >
                   <Bookmark
                     className={`w-4 h-4 ${
                       isSaved(`ai-dua-${aiDua.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`)
-                        ? 'fill-[#967232] text-[#967232] dark:fill-[#C9A45C] dark:text-[#C9A45C]'
+                        ? 'fill-[#8E6312] text-[#8E6312] dark:fill-[#E6BD58] dark:text-[#E6BD58]'
                         : ''
                     }`}
                   />
@@ -320,19 +320,19 @@ export const DuasView: React.FC<DuasViewProps> = ({
             </div>
             <p
               dir="rtl"
-              className="font-arabic text-right text-3xl text-[#17211E] dark:text-[#ECF0EE] leading-[2.2]"
+              className="font-arabic text-right text-3xl text-[#0F2B21] dark:text-[#F7F1E2] leading-[2.2]"
             >
               {aiDua.arabic}
             </p>
             {showTranslit && (
-              <p className="text-[15px] italic text-[#0F5149] dark:text-[#74B8AB]">
+              <p className="text-[15px] italic text-[#073F2C] dark:text-[#F6DC84]">
                 {aiDua.transliteration}
               </p>
             )}
-            <p className="text-[15px] text-[#2A3531] dark:text-[#DCE3E0] leading-relaxed">
+            <p className="text-[15px] text-[#1D392E] dark:text-[#EFE8D5] leading-relaxed">
               {aiDua.translation}
             </p>
-            <p className="text-xs text-[#56635F] dark:text-[#98A6A1] leading-relaxed">
+            <p className="text-xs text-[#526258] dark:text-[#A6B9AF] leading-relaxed">
               {aiDua.reflection}
             </p>
           </div>
@@ -342,17 +342,17 @@ export const DuasView: React.FC<DuasViewProps> = ({
       {/* Search & Category Filters */}
       <div className="space-y-4">
         <div className="relative max-w-md">
-          <Search className="w-4 h-4 text-[#56635F] dark:text-[#98A6A1] absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#526258] dark:text-[#A6B9AF] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t.duasSearchPlaceholder}
-            className="w-full min-h-[42px] pl-10 pr-4 rounded-xl bg-white dark:bg-[#141E1B] border border-black/10 dark:border-white/15 text-sm text-[#17211E] dark:text-[#ECF0EE] placeholder:text-[#56635F]/75 focus:outline-none focus:ring-2 focus:ring-[#0F5149]/30 dark:focus:ring-[#5FA89A]/35"
+            className="w-full min-h-[42px] pl-10 pr-4 rounded-xl bg-[#FFFDF7] dark:bg-[#09241B] border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-sm text-[#0F2B21] dark:text-[#F7F1E2] placeholder:text-[#526258]/75 focus:outline-none focus:ring-2 focus:ring-[#073F2C]/30 dark:focus:ring-[#E6BD58]/35"
           />
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-[#EFF2F0] dark:bg-[#1B2724] rounded-xl overflow-x-auto max-w-full">
+        <div className="flex items-center gap-1 p-1 bg-[#F1E8D3] dark:bg-[#0F3125] rounded-xl overflow-x-auto max-w-full">
           {DUA_CATEGORIES.map((cat) => (
             <button
               key={cat}
@@ -360,8 +360,8 @@ export const DuasView: React.FC<DuasViewProps> = ({
               onClick={() => setCategory(cat)}
               className={`min-h-[38px] px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
                 category === cat
-                  ? 'bg-white dark:bg-[#141E1B] text-[#0F5149] dark:text-[#74B8AB] shadow-xs'
-                  : 'text-[#56635F] dark:text-[#98A6A1] hover:text-[#17211E] dark:hover:text-[#ECF0EE]'
+                  ? 'bg-[#FFFDF7] dark:bg-[#09241B] text-[#073F2C] dark:text-[#F6DC84] shadow-xs'
+                  : 'text-[#526258] dark:text-[#A6B9AF] hover:text-[#0F2B21] dark:hover:text-[#F7F1E2]'
               }`}
             >
               {cat}
@@ -372,9 +372,9 @@ export const DuasView: React.FC<DuasViewProps> = ({
 
       {/* Duas List */}
       {filtered.length === 0 ? (
-        <div className="bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1] p-12 text-center space-y-3">
-          <p className="font-display text-2xl text-[#17211E] dark:text-[#ECF0EE]">No matching duas found</p>
-          <p className="text-sm text-[#56635F] dark:text-[#98A6A1]">
+        <div className="bg-[#FFFDF7] dark:bg-[#09241B] rounded-2xl border border-[#C9962F]/25 dark:border-[#E6BD58]/22 p-12 text-center space-y-3">
+          <p className="font-display text-2xl text-[#0F2B21] dark:text-[#F7F1E2]">No matching duas found</p>
+          <p className="text-sm text-[#526258] dark:text-[#A6B9AF]">
             Try another keyword or use the Personal Dua Finder above.
           </p>
           <button
@@ -383,13 +383,13 @@ export const DuasView: React.FC<DuasViewProps> = ({
               setQuery('');
               setCategory('All');
             }}
-            className="min-h-[40px] px-4 py-2 rounded-lg bg-[#EFF2F0] dark:bg-[#1B2724] text-xs font-medium text-[#17211E] dark:text-[#ECF0EE]"
+            className="min-h-[40px] px-4 py-2 rounded-lg bg-[#F1E8D3] dark:bg-[#0F3125] text-xs font-medium text-[#0F2B21] dark:text-[#F7F1E2]"
           >
             Reset filters
           </button>
         </div>
       ) : (
-        <div className="divide-y divide-black/[0.08] dark:divide-white/[0.1] bg-white dark:bg-[#141E1B] rounded-2xl border border-black/[0.08] dark:border-white/[0.1]">
+        <div className="divide-y divide-black/[0.08] dark:divide-white/[0.1] bg-[#FFFDF7] dark:bg-[#09241B] rounded-2xl border border-[#C9962F]/25 dark:border-[#E6BD58]/22">
           {filtered.map((dua) => {
             const saved = isSaved(dua.id);
             const fullCopy = `${dua.title}\n${dua.arabic}\n${dua.transliteration}\n${dua.translation} (${dua.source})`;
@@ -397,12 +397,12 @@ export const DuasView: React.FC<DuasViewProps> = ({
               <article key={dua.id} className="p-6 sm:p-8 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2 text-xs text-[#56635F] dark:text-[#98A6A1] mb-1">
+                    <div className="flex items-center gap-2 text-xs text-[#526258] dark:text-[#A6B9AF] mb-1">
                       <span>{dua.category}</span>
                       <span aria-hidden="true">·</span>
                       <span>{dua.source}</span>
                     </div>
-                    <h3 className="font-display text-2xl font-semibold text-[#17211E] dark:text-[#ECF0EE]">
+                    <h3 className="font-display text-2xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
                       {dua.title}
                     </h3>
                   </div>
@@ -412,10 +412,10 @@ export const DuasView: React.FC<DuasViewProps> = ({
                       type="button"
                       onClick={() => handleCopy(dua.id, fullCopy)}
                       aria-label={`Copy ${dua.title}`}
-                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#56635F] dark:text-[#98A6A1] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724]"
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#526258] dark:text-[#A6B9AF] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125]"
                     >
                       {copiedId === dua.id ? (
-                        <Check className="w-4 h-4 text-[#0F5149] dark:text-[#74B8AB]" />
+                        <Check className="w-4 h-4 text-[#073F2C] dark:text-[#F6DC84]" />
                       ) : (
                         <Copy className="w-4 h-4" />
                       )}
@@ -434,11 +434,11 @@ export const DuasView: React.FC<DuasViewProps> = ({
                         })
                       }
                       aria-label={saved ? 'Remove bookmark' : 'Save dua'}
-                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#56635F] dark:text-[#98A6A1] hover:bg-[#EFF2F0] dark:hover:bg-[#1B2724]"
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#526258] dark:text-[#A6B9AF] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125]"
                     >
                       <Bookmark
                         className={`w-4 h-4 ${
-                          saved ? 'fill-[#967232] text-[#967232] dark:fill-[#C9A45C] dark:text-[#C9A45C]' : ''
+                          saved ? 'fill-[#8E6312] text-[#8E6312] dark:fill-[#E6BD58] dark:text-[#E6BD58]' : ''
                         }`}
                       />
                     </button>
@@ -447,7 +447,7 @@ export const DuasView: React.FC<DuasViewProps> = ({
                         type="button"
                         onClick={() => void handleTranslateDua(dua)}
                         disabled={translatingId === dua.id}
-                        className="min-h-[40px] px-2.5 flex items-center gap-1.5 rounded-lg text-xs font-medium text-[#0F5149] dark:text-[#74B8AB] hover:bg-[#E7F0EE] dark:hover:bg-[#5FA89A]/15 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                        className="min-h-[40px] px-2.5 flex items-center gap-1.5 rounded-lg text-xs font-medium text-[#073F2C] dark:text-[#F6DC84] hover:bg-[#E6EFE9] dark:hover:bg-[#E6BD58]/15 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
                       >
                         {translatingId === dua.id ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -469,7 +469,7 @@ export const DuasView: React.FC<DuasViewProps> = ({
                           'dua'
                         )
                       }
-                      className="min-h-[40px] px-3 flex items-center gap-1.5 rounded-lg text-xs font-medium text-[#0F5149] dark:text-[#74B8AB] hover:bg-[#E7F0EE] dark:hover:bg-[#5FA89A]/15 whitespace-nowrap shrink-0 cursor-pointer"
+                      className="min-h-[40px] px-3 flex items-center gap-1.5 rounded-lg text-xs font-medium text-[#073F2C] dark:text-[#F6DC84] hover:bg-[#E6EFE9] dark:hover:bg-[#E6BD58]/15 whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <MessageCircle className="w-3.5 h-3.5" />
                       {t.explain}
@@ -479,20 +479,20 @@ export const DuasView: React.FC<DuasViewProps> = ({
 
                 <p
                   dir="rtl"
-                  className="font-arabic text-right text-3xl text-[#17211E] dark:text-[#ECF0EE] leading-[2.2]"
+                  className="font-arabic text-right text-3xl text-[#0F2B21] dark:text-[#F7F1E2] leading-[2.2]"
                 >
                   {dua.arabic}
                 </p>
 
                 {showTranslit && (
-                  <p className="text-[15px] italic text-[#0F5149] dark:text-[#74B8AB]">
+                  <p className="text-[15px] italic text-[#073F2C] dark:text-[#F6DC84]">
                     {dua.transliteration}
                   </p>
                 )}
 
                 <p
                   dir={translatedMap[`${dua.id}::${language.code}`] && isRtl ? 'rtl' : 'ltr'}
-                  className="text-[15px] text-[#32403C] dark:text-[#CFD7D4] leading-relaxed max-w-3xl"
+                  className="text-[15px] text-[#234135] dark:text-[#E5DEC9] leading-relaxed max-w-3xl"
                 >
                   {translatedMap[`${dua.id}::${language.code}`] || dua.translation}
                 </p>

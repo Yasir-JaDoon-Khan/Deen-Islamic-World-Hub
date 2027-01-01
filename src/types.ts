@@ -1,4 +1,4 @@
-export type ViewTab = 'today' | 'prayers' | 'quran' | 'naat' | 'bayanat' | 'ask' | 'duas' | 'tasbih' | 'qibla' | 'saved';
+export type ViewTab = 'today' | 'prayers' | 'quran' | 'naat' | 'bayanat' | 'ask' | 'duas' | 'tasbih' | 'qibla' | 'saved' | 'hub' | 'policies';
 
 export type CompanionMode = 'general' | 'quran' | 'dua' | 'fiqh' | 'history';
 

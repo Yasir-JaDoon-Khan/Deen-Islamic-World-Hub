@@ -35,7 +35,10 @@ export async function getSavedOfflineIds(
   return saved;
 }
 
-export async function saveAudioOffline(url: string): Promise<void> {
+export async function saveAudioOffline(
+  url: string,
+  onProgress?: (percent: number | null) => void
+): Promise<void> {
   if (!canUseCache()) {
     throw new Error('Offline audio storage is not supported in this browser.');
   }
@@ -70,14 +73,46 @@ export async function saveAudioOffline(url: string): Promise<void> {
     );
   }
 
-  const blob = await response.blob();
+  const contentType = response.headers.get('content-type') || 'audio/mpeg';
+  const totalBytes = Number(response.headers.get('content-length')) || 0;
+  let blob: Blob;
+
+  if (onProgress && response.body) {
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let received = 0;
+    onProgress(totalBytes > 0 ? 0 : null);
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        chunks.push(value);
+        received += value.byteLength;
+        if (totalBytes > 0) {
+          onProgress(Math.min(99, Math.round((received / totalBytes) * 100)));
+        }
+      }
+    }
+    blob = new Blob(chunks as BlobPart[], { type: contentType });
+    onProgress(100);
+  } else {
+    blob = await response.blob();
+  }
+
   if (blob.size < 10_000) {
     throw new Error('Downloaded audio file looked incomplete. Please try again.');
   }
 
+  await saveBlobOffline(url, blob);
+}
+
+export async function saveBlobOffline(urlKey: string, blob: Blob): Promise<void> {
+  if (!canUseCache()) {
+    throw new Error('Offline audio storage is not supported in this browser.');
+  }
   const cache = await window.caches.open(OFFLINE_CACHE_NAME);
   await cache.put(
-    url,
+    urlKey,
     new Response(blob, {
       status: 200,
       headers: {

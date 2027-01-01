@@ -26,7 +26,7 @@ class AppErrorBoundary extends React.Component<
       return (
         <div className="min-h-screen flex items-center justify-center bg-[#F6F7F5] dark:bg-[#0D1412] text-[#17211E] dark:text-[#ECF0EE] p-6">
           <div className="max-w-md text-center space-y-4">
-            <h1 className="font-display text-3xl font-semibold">Something interrupted Deen Islam World Hub</h1>
+            <h1 className="font-display text-3xl font-semibold">Something interrupted Islamic AI Hub</h1>
             <p className="text-sm text-[#56635F] dark:text-[#98A6A1]">
               Please reload the page to return to your prayers, Quran, duas, and bayanat.
             </p>

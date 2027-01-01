@@ -39,11 +39,13 @@ export const PrayerAudioButton: React.FC<PrayerAudioButtonProps> = ({
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [playbackRate, setPlaybackRate] = useState<0.8 | 1>(1);
+  const proxyTriedRef = useRef(false);
 
   const isActive = activeId === id;
 
   useEffect(() => {
     if (!audioUrl) return;
+    proxyTriedRef.current = false;
     setResolvedUrl(audioUrl);
     setCurrentTime(0);
     setDuration(0);
@@ -131,8 +133,30 @@ export const PrayerAudioButton: React.FC<PrayerAudioButtonProps> = ({
       } catch (err) {
         if (cancelled) return;
         const name = err instanceof Error ? err.name : '';
+        if (name === 'AbortError') {
+          setLoading(false);
+          return;
+        }
+        // Retry allowed external audio URLs once via same-origin proxy
+        if (
+          audioUrl &&
+          !proxyTriedRef.current &&
+          /^https:\/\/([a-z0-9-]+\.)?(archive\.org|everyayah\.com)\//i.test(audioUrl)
+        ) {
+          proxyTriedRef.current = true;
+          const proxied = `/api/audio-proxy?url=${encodeURIComponent(audioUrl)}`;
+          el.src = proxied;
+          el.playbackRate = playbackRate;
+          setResolvedUrl(proxied);
+          try {
+            await el.play();
+            if (!cancelled) setLoading(false);
+            return;
+          } catch {
+            // fall through to error
+          }
+        }
         setLoading(false);
-        if (name === 'AbortError') return;
         setError(
           name === 'NotAllowedError'
             ? 'Tap Listen to allow audio playback.'
@@ -189,6 +213,26 @@ export const PrayerAudioButton: React.FC<PrayerAudioButtonProps> = ({
           }
         }}
         onError={() => {
+          if (
+            isActive &&
+            audioUrl &&
+            !proxyTriedRef.current &&
+            /^https:\/\/([a-z0-9-]+\.)?(archive\.org|everyayah\.com)\//i.test(audioUrl)
+          ) {
+            proxyTriedRef.current = true;
+            const proxied = `/api/audio-proxy?url=${encodeURIComponent(audioUrl)}`;
+            setResolvedUrl(proxied);
+            const el = audioRef.current;
+            if (el) {
+              el.src = proxied;
+              void el.play().catch(() => {
+                setLoading(false);
+                setError('Audio stream unavailable right now.');
+                onActivate(null);
+              });
+            }
+            return;
+          }
           setLoading(false);
           if (isActive) {
             setError('Audio stream unavailable right now.');
@@ -202,8 +246,8 @@ export const PrayerAudioButton: React.FC<PrayerAudioButtonProps> = ({
         onClick={handleToggle}
         className={`min-h-[38px] px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
           isActive
-            ? 'bg-[#0F5149] dark:bg-[#5FA89A] text-white dark:text-[#0D1412]'
-            : 'bg-[#E7F0EE] dark:bg-[#5FA89A]/15 text-[#0F5149] dark:text-[#74B8AB] hover:bg-[#D7E6E2] dark:hover:bg-[#5FA89A]/25'
+            ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710]'
+            : 'bg-[#E6EFE9] dark:bg-[#E6BD58]/15 text-[#073F2C] dark:text-[#F6DC84] hover:bg-[#D8E6DD] dark:hover:bg-[#E6BD58]/25'
         }`}
       >
         {loading && isActive ? (
@@ -219,7 +263,7 @@ export const PrayerAudioButton: React.FC<PrayerAudioButtonProps> = ({
       {isActive && (
         <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[200px] max-w-md">
           <div className="flex items-center gap-2 flex-1 min-w-[140px]">
-            <Volume2 className="w-3.5 h-3.5 text-[#0F5149] dark:text-[#74B8AB] shrink-0" />
+            <Volume2 className="w-3.5 h-3.5 text-[#073F2C] dark:text-[#F6DC84] shrink-0" />
             <input
               type="range"
               min={0}
@@ -228,9 +272,9 @@ export const PrayerAudioButton: React.FC<PrayerAudioButtonProps> = ({
               value={currentTime}
               onChange={handleSeek}
               aria-label={`Seek ${label}`}
-              className="flex-1 accent-[#0F5149] dark:accent-[#5FA89A] h-1.5 cursor-pointer"
+              className="flex-1 accent-[#073F2C] dark:accent-[#E6BD58] h-1.5 cursor-pointer"
             />
-            <span className="font-mono-num text-[11px] text-[#56635F] dark:text-[#98A6A1] tabular-nums shrink-0">
+            <span className="font-mono-num text-[11px] text-[#526258] dark:text-[#A6B9AF] tabular-nums shrink-0">
               {formatClock(currentTime)}
               {duration > 0 ? ` / ${formatClock(duration)}` : ''}
             </span>
@@ -241,8 +285,8 @@ export const PrayerAudioButton: React.FC<PrayerAudioButtonProps> = ({
             onClick={() => setPlaybackRate((r) => (r === 1 ? 0.8 : 1))}
             className={`min-h-[30px] px-2.5 rounded-md text-[11px] font-mono-num font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               playbackRate === 0.8
-                ? 'bg-[#0F5149]/10 dark:bg-[#5FA89A]/20 border-[#0F5149]/30 dark:border-[#5FA89A]/40 text-[#0F5149] dark:text-[#74B8AB]'
-                : 'bg-white dark:bg-[#141E1B] border-black/10 dark:border-white/15 text-[#56635F] dark:text-[#98A6A1]'
+                ? 'bg-[#073F2C]/10 dark:bg-[#E6BD58]/20 border-[#073F2C]/30 dark:border-[#E6BD58]/40 text-[#073F2C] dark:text-[#F6DC84]'
+                : 'bg-[#FFFDF7] dark:bg-[#09241B] border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-[#526258] dark:text-[#A6B9AF]'
             }`}
           >
             {playbackRate === 0.8 ? '0.8× Slow' : '1× Normal'}
