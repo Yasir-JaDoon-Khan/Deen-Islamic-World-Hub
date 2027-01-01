@@ -1,11 +1,13 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Bookmark,
   BookOpen,
+  CircleDot,
   Globe,
+  HandHeart,
   Home,
-  MessageCircle,
   Moon,
+  Music,
+  ScrollText,
   Settings,
   Sparkles,
   Sun,
@@ -119,12 +121,14 @@ const DESKTOP_NAV: Array<{ id: ViewTab; label: string }> = [
   { id: 'qibla', label: 'Qibla' },
 ];
 
-const MOBILE_DOCK: Array<{ id: ViewTab | 'settings'; label: string; icon: typeof Home }> = [
+const MOBILE_DOCK: Array<{ id: ViewTab; label: string; icon: typeof Home }> = [
   { id: 'today', label: 'Home', icon: Home },
   { id: 'quran', label: 'Quran', icon: BookOpen },
-  { id: 'ask', label: 'AI Chat', icon: MessageCircle },
-  { id: 'saved', label: 'Bookmarks', icon: Bookmark },
-  { id: 'settings', label: 'Settings', icon: Settings },
+  { id: 'duas', label: 'Duas', icon: HandHeart },
+  { id: 'prayers', label: 'Prayers', icon: ScrollText },
+  { id: 'tasbih', label: 'Tasbih', icon: CircleDot },
+  { id: 'bayanat', label: 'Bayanat', icon: Globe },
+  { id: 'naat', label: 'Naat', icon: Music },
 ];
 
 const EMPTY_DAY: Record<PrayerName, boolean> = {
@@ -473,17 +477,17 @@ export default function App() {
 
   return (
     <div className="min-h-[100dvh] flex flex-col bg-[#F8F2E4] dark:bg-[#041710] text-[#0F2B21] dark:text-[#F7F1E2] transition-colors">
-      {/* Top Royal Emerald Header with Gold Arch Emblem & Curved Gold Trim */}
+      {/* Top Royal Emerald Header with Gold Arch Emblem & Slim Gold Trim */}
       <header className="sticky top-0 z-30 pt-safe royal-header relative">
-        <div className="royal-lattice-overlay pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
-        <div className="relative max-w-7xl mx-auto h-16 sm:h-[72px] px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-3 sm:gap-4 lg:gap-6">
+        <div className="royal-lattice-overlay pointer-events-none absolute inset-0 opacity-45" aria-hidden="true" />
+        <div className="relative max-w-7xl mx-auto h-[50px] sm:h-16 px-2.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4 lg:gap-6">
           <button
             type="button"
             onClick={() => handleNavigate('today')}
-            className="active-press inline-flex items-center gap-2 sm:gap-2.5 text-left whitespace-nowrap shrink-0 cursor-pointer"
+            className="active-press inline-flex items-center gap-1.5 sm:gap-2.5 text-left whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <MosqueBrandEmblem className="w-9 h-8 sm:w-11 sm:h-10 shrink-0" />
-            <span className="font-display text-xl sm:text-2xl lg:text-[27px] font-semibold tracking-tight leading-none text-[#FBF5E6]">
+            <MosqueBrandEmblem className="w-7 h-6 sm:w-10 sm:h-9 shrink-0" />
+            <span className="font-display text-[17px] sm:text-2xl lg:text-[26px] font-semibold tracking-tight leading-none text-[#FBF5E6]">
               Islamic AI Hub
             </span>
           </button>
@@ -517,17 +521,17 @@ export default function App() {
               onClick={() => setLanguageOpen(true)}
               aria-label={`${t.language}: ${language.name}`}
               title={`${t.language}: ${language.nativeName}`}
-              className="active-press gold-icon-ring min-h-[38px] min-w-[38px] px-2.5 rounded-full text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+              className="active-press gold-icon-ring min-h-[32px] min-w-[32px] sm:min-h-[38px] sm:min-w-[38px] px-2 sm:px-2.5 rounded-full text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
             >
-              <Globe className="w-4 h-4 shrink-0" />
+              <Globe className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               <span className="hidden sm:inline uppercase">{language.code}</span>
             </button>
             <button
               type="button"
               onClick={() => handleNavigate('ask')}
-              className="active-press gold-btn min-h-[38px] px-3 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer"
+              className="active-press gold-btn min-h-[32px] sm:min-h-[38px] px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1 sm:gap-1.5 cursor-pointer"
             >
-              <Sparkles className="w-3.5 h-3.5 shrink-0 fill-current" />
+              <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 fill-current" />
               {t.askAi}
             </button>
             <button
@@ -535,9 +539,9 @@ export default function App() {
               onClick={() => handleOpenSettings('account')}
               aria-label={t.settings}
               title={t.settings}
-              className="active-press gold-icon-ring min-h-[38px] min-w-[38px] rounded-full inline-flex items-center justify-center cursor-pointer shrink-0"
+              className="active-press gold-icon-ring min-h-[32px] min-w-[32px] sm:min-h-[38px] sm:min-w-[38px] rounded-full inline-flex items-center justify-center cursor-pointer shrink-0"
             >
-              <Settings className="w-4 h-4 shrink-0" />
+              <Settings className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             </button>
           </div>
         </div>
@@ -547,7 +551,7 @@ export default function App() {
       {/* Main Content with smooth native-style view transition & lazy chunk loading */}
       <main
         key={activeTab}
-        className="animate-app-view flex-1 w-full max-w-7xl mx-auto px-4 sm:px-8 pt-6 sm:pt-10 pb-28 md:pb-16"
+        className="animate-app-view flex-1 w-full max-w-7xl mx-auto px-3 sm:px-8 pt-3.5 sm:pt-7 pb-20 md:pb-14"
       >
         <Suspense fallback={<div className="h-32" aria-busy="true" />}>
         {activeTab === 'today' && (
@@ -809,38 +813,35 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Mobile Bottom Dock — Royal Emerald & Luminous Gold Active Pill */}
+      {/* Mobile Bottom Dock — Slim Royal Emerald & Fine Gold Lines */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 pb-safe royal-dock rounded-t-3xl"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 pb-safe royal-dock rounded-t-2xl"
       >
-        <div className="h-[68px] grid grid-cols-5 items-stretch px-1.5 py-1.5">
+        <div className="h-[54px] grid grid-cols-7 items-stretch px-1 py-1">
           {MOBILE_DOCK.map((tab, idx) => {
             const Icon = tab.icon;
-            const isSettings = tab.id === 'settings';
-            const active = isSettings ? settingsOpen : !settingsOpen && activeTab === tab.id;
+            const active = !settingsOpen && activeTab === tab.id;
             return (
-              <div key={tab.id} className="relative flex items-center justify-center">
+              <div key={tab.id} className="relative flex items-center justify-center min-w-0">
                 {idx > 0 && (
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute left-0 top-2.5 bottom-2.5 w-px bg-[#E8BF55]/45"
+                    className="pointer-events-none absolute left-0 top-2.5 bottom-2.5 w-px bg-[#E8BF55]/25"
                   />
                 )}
                 <button
                   type="button"
-                  onClick={() =>
-                    isSettings ? handleOpenSettings('account') : handleNavigate(tab.id as ViewTab)
-                  }
+                  onClick={() => handleNavigate(tab.id)}
                   aria-current={active ? 'page' : undefined}
-                  className={`active-press w-full h-full mx-0.5 flex flex-col items-center justify-center gap-0.5 rounded-2xl transition-colors cursor-pointer ${
+                  className={`active-press w-full h-full mx-[1px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors cursor-pointer min-w-0 ${
                     active
                       ? 'gold-dock-active text-[#062B1D]'
                       : 'text-[#F6E29C] hover:text-[#FFF0B8]'
                   }`}
                 >
-                  <Icon className="w-[20px] h-[20px] shrink-0" strokeWidth={active ? 2.3 : 1.9} />
-                  <span className="text-[10.5px] font-semibold leading-tight whitespace-nowrap">
+                  <Icon className="w-[15px] h-[15px] shrink-0" strokeWidth={active ? 2.2 : 1.75} />
+                  <span className="text-[8.5px] font-medium leading-none whitespace-nowrap tracking-tight">
                     {tab.label}
                   </span>
                 </button>

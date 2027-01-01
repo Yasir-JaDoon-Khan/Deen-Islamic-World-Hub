@@ -708,8 +708,8 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
             <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2] leading-tight">
               Ask Islamic AI Hub
             </h1>
-            <p className="text-xs text-[#526258] dark:text-[#A6B9AF] mt-0.5 truncate">
-              Type or tap the mic to ask in any world language.
+            <p className="text-[11px] sm:text-xs text-[#526258] dark:text-[#A6B9AF] mt-0.5">
+              Ask in any language by text or voice.
             </p>
           </div>
 
@@ -857,8 +857,8 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Search or ask AI any Islamic question…"
-              className="w-full min-h-[46px] pl-10 pr-9 rounded-xl bg-[#F8F2E4] dark:bg-[#041710] border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-sm sm:text-[15px] text-[#0F2B21] dark:text-[#F7F1E2] placeholder:text-[#526258]/75 dark:placeholder:text-[#A6B9AF]/70 focus:outline-none focus:ring-2 focus:ring-[#073F2C]/35 dark:focus:ring-[#E6BD58]/40"
+              placeholder="Ask any question…"
+              className="w-full min-h-[44px] pl-9 pr-8 rounded-xl bg-[#F8F2E4] dark:bg-[#041710] border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs sm:text-[15px] text-[#0F2B21] dark:text-[#F7F1E2] placeholder:text-[#526258]/75 dark:placeholder:text-[#A6B9AF]/70 focus:outline-none focus:ring-2 focus:ring-[#073F2C]/35 dark:focus:ring-[#E6BD58]/40"
             />
             {input && (
               <button

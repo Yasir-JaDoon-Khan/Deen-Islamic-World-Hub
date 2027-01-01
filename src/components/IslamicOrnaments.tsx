@@ -55,7 +55,7 @@ export const MosqueBrandEmblem: React.FC<{ className?: string }> = ({ className 
 
 /** Subtle golden curved arch bottom edge for the top royal header */
 export const HeaderGoldWave: React.FC = () => (
-  <div className="pointer-events-none absolute left-0 right-0 -bottom-[9px] h-[10px] overflow-hidden leading-none" aria-hidden="true">
+  <div className="pointer-events-none absolute left-0 right-0 -bottom-[5px] h-[6px] overflow-hidden leading-none" aria-hidden="true">
     <svg
       viewBox="0 0 1440 24"
       preserveAspectRatio="none"
@@ -70,12 +70,12 @@ export const HeaderGoldWave: React.FC = () => (
           <stop offset="100%" stopColor="#B88622" />
         </linearGradient>
       </defs>
-      <path d="M0 0H1440V5C1180 22 920 22 720 12C520 22 260 22 0 5V0Z" fill="#042C1D" />
+      <path d="M0 0H1440V5C1180 20 920 20 720 12C520 20 260 20 0 5V0Z" fill="#042C1D" />
       <path
-        d="M0 5C260 22 520 22 720 12C920 22 1180 22 1440 5"
+        d="M0 5C260 20 520 20 720 12C920 20 1180 20 1440 5"
         fill="none"
         stroke="url(#headerWaveGold)"
-        strokeWidth="3"
+        strokeWidth="1.8"
       />
     </svg>
   </div>
@@ -83,25 +83,23 @@ export const HeaderGoldWave: React.FC = () => (
 
 /** Ornate golden hairline flourish divider used above hero headline */
 export const GoldOrnamentDivider: React.FC<{ className?: string }> = ({ className = 'w-full max-w-[260px]' }) => (
-  <svg viewBox="0 0 280 18" fill="none" aria-hidden="true" className={className}>
+  <svg viewBox="0 0 280 18" preserveAspectRatio="xMinYMid meet" fill="none" aria-hidden="true" className={className}>
     <defs>
       <linearGradient id="ornLineGold" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0%" stopColor="#E4B64B" stopOpacity="0" />
-        <stop offset="30%" stopColor="#F3D67B" stopOpacity="0.9" />
-        <stop offset="50%" stopColor="#FBE69B" stopOpacity="1" />
-        <stop offset="70%" stopColor="#F3D67B" stopOpacity="0.9" />
-        <stop offset="100%" stopColor="#E4B64B" stopOpacity="0" />
+        <stop offset="0%" stopColor="#F5DA82" stopOpacity="0.85" />
+        <stop offset="45%" stopColor="#FBE69B" stopOpacity="1" />
+        <stop offset="100%" stopColor="#E4B64B" stopOpacity="0.1" />
       </linearGradient>
     </defs>
-    <path d="M0 10H116M164 10H280" stroke="url(#ornLineGold)" strokeWidth="1.4" />
+    <path d="M0 9H28M48 9H240" stroke="url(#ornLineGold)" strokeWidth="1.5" />
     <path
-      d="M122 10C128 10 132 5 140 2.5C148 5 152 10 158 10C151 12 145 14.5 140 16C135 14.5 129 12 122 10Z"
-      fill="url(#ornLineGold)"
-      fillOpacity="0.25"
-      stroke="url(#ornLineGold)"
+      d="M28 9C32 9 34.5 5.5 38 3.5C41.5 5.5 44 9 48 9C44 10.5 41.5 12.5 38 14.5C34.5 12.5 32 10.5 28 9Z"
+      fill="#FBE69B"
+      fillOpacity="0.3"
+      stroke="#FBE69B"
       strokeWidth="1.2"
     />
-    <circle cx="140" cy="9.5" r="2.2" fill="#FBE69B" />
+    <circle cx="38" cy="9" r="1.8" fill="#FBE69B" />
   </svg>
 );
 

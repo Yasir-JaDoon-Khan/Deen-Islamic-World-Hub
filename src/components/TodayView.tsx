@@ -68,17 +68,17 @@ const LiveCountdownTiles: React.FC<{ prayerTimes: PrayerTimesResult }> = ({ pray
   const secs = String(totalSec % 60).padStart(2, '0');
 
   return (
-    <div className="flex items-center gap-2 sm:gap-3 shrink-0" aria-label={`Time left: ${formatCountdown(next.remainingMs)}`}>
+    <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0" aria-label={`Time left: ${formatCountdown(next.remainingMs)}`}>
       {([
         [hrs, 'Hours'],
         [mins, 'Minutes'],
         [secs, 'Seconds'],
       ] as const).map(([val, label]) => (
-        <div key={label} className="flex flex-col items-center gap-1">
-          <div className="gold-tile min-w-[50px] sm:min-w-[60px] h-[50px] sm:h-[58px] rounded-xl flex items-center justify-center font-mono-num text-2xl sm:text-[28px] font-semibold leading-none tabular-nums">
+        <div key={label} className="flex flex-col items-center gap-0.5 sm:gap-1">
+          <div className="gold-tile min-w-[36px] sm:min-w-[54px] h-[36px] sm:h-[52px] rounded-lg sm:rounded-xl flex items-center justify-center font-mono-num text-[17px] sm:text-2xl font-semibold leading-none tabular-nums">
             {val}
           </div>
-          <span className="text-[10px] sm:text-xs font-medium text-[#F5ECD6]/90 tracking-wide">
+          <span className="text-[8.5px] sm:text-[11px] font-medium text-[#F5ECD6]/90 leading-none tracking-tight">
             {label}
           </span>
         </div>
@@ -248,9 +248,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
   };
 
   return (
-    <div className="animate-fade-in space-y-6 sm:space-y-8">
+    <div className="animate-fade-in space-y-3 sm:space-y-6">
       {/* Royal Emerald & Gold Hero Banner */}
-      <section className="relative overflow-hidden rounded-[26px] border-[1.5px] border-[#E4B84D]/75 shadow-[0_14px_34px_rgba(4,38,25,0.22)] min-h-[300px] sm:min-h-[340px] flex flex-col justify-center bg-[#063927]">
+      <section className="relative overflow-hidden rounded-[20px] sm:rounded-[26px] border border-[#E4B84D]/75 shadow-[0_10px_24px_rgba(4,38,25,0.18)] min-h-[190px] sm:min-h-[290px] flex flex-col justify-center bg-[#063927]">
         {!heroError ? (
           <img
             src={HERO_IMG}
@@ -263,14 +263,14 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <div className="absolute inset-0 bg-gradient-to-br from-[#073E2B] via-[#0B4D35] to-[#04281B]" />
         )}
         {/* Rich emerald gradient scrim flowing from left so headline reads crisp & golden */}
-        <div className="absolute inset-0 bg-gradient-to-r from-[#042C1E]/95 via-[#063B28]/78 to-[#063B28]/18" />
-        <div className="royal-lattice-overlay pointer-events-none absolute inset-y-0 left-0 w-1/2 opacity-75" aria-hidden="true" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#042C1E]/95 via-[#063B28]/78 to-[#063B28]/20" />
+        <div className="royal-lattice-overlay pointer-events-none absolute inset-y-0 left-0 w-1/2 opacity-65" aria-hidden="true" />
 
-        <div className="relative z-10 p-5 sm:p-9 lg:p-11 flex flex-col justify-center max-w-xl space-y-3.5">
+        <div className="relative z-10 p-3.5 sm:p-8 lg:p-10 flex flex-col justify-center max-w-xl space-y-2 sm:space-y-3">
           {/* Date & Location */}
-          <div className="space-y-1.5 text-xs sm:text-sm text-[#F5EBD2]">
-            <div className="flex flex-wrap items-center gap-2">
-              <Calendar className="w-3.5 h-3.5 text-[#F2D174] shrink-0" />
+          <div className="space-y-0.5 sm:space-y-1 text-[10.5px] sm:text-xs text-[#F5EBD2]">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <Calendar className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#F2D174] shrink-0" />
               <span>{hijriDate}</span>
               <span aria-hidden="true" className="text-[#E8BF55]/70">·</span>
               <span>{gregorianDate}</span>
@@ -278,19 +278,19 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <button
               type="button"
               onClick={() => setShowLocationPicker((v) => !v)}
-              className="inline-flex items-center gap-1.5 hover:text-[#FBE69B] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 sm:gap-1.5 hover:text-[#FBE69B] transition-colors cursor-pointer"
             >
-              <MapPin className="w-3.5 h-3.5 text-[#F2D174] shrink-0" />
+              <MapPin className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#F2D174] shrink-0" />
               <span className="font-medium">
                 {location.name}, {location.country} {getCountryFlag(location.country)}
               </span>
             </button>
           </div>
 
-          <GoldOrnamentDivider className="w-56 sm:w-64" />
+          <GoldOrnamentDivider className="w-32 sm:w-52 h-3" />
 
           {/* Headline */}
-          <h1 className="font-display text-[32px] sm:text-5xl font-semibold text-[#FFFDF7] tracking-tight leading-[1.08] text-balance drop-shadow-sm">
+          <h1 className="font-display text-[22px] sm:text-4xl lg:text-[44px] font-semibold text-[#FFFDF7] tracking-tight leading-[1.12] text-balance drop-shadow-sm">
             Peace be upon you.{' '}
             <span className="block italic text-[#F8DF8A] font-medium mt-0.5">
               Read, reflect, and pray with calm clarity.
@@ -298,52 +298,48 @@ export const TodayView: React.FC<TodayViewProps> = ({
           </h1>
 
           {/* Signature Buttons */}
-          <div className="pt-2 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 max-w-sm sm:max-w-none">
+          <div className="pt-1 flex flex-row flex-wrap items-center gap-2 sm:gap-2.5">
             <button
               type="button"
               onClick={() => onNavigate('prayers')}
-              className="active-press gold-btn min-h-[46px] px-5 py-2.5 rounded-full text-sm font-semibold inline-flex items-center justify-between sm:justify-center gap-2.5 whitespace-nowrap cursor-pointer"
+              className="active-press gold-btn min-h-[34px] sm:min-h-[42px] px-3 sm:px-5 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap cursor-pointer"
             >
-              <span className="inline-flex items-center gap-2">
-                <BookOpen className="w-4 h-4 shrink-0" />
-                Read Written Prayers
-              </span>
-              <ChevronRight className="w-4 h-4 shrink-0" />
+              <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span>Read Written Prayers</span>
+              <ChevronRight className="w-3 h-3 sm:w-4 sm:h-4 shrink-0" />
             </button>
             <button
               type="button"
               onClick={() => onNavigate('ask')}
-              className="active-press emerald-outline-btn min-h-[46px] px-5 py-2.5 rounded-full text-sm font-medium inline-flex items-center justify-between sm:justify-center gap-2.5 whitespace-nowrap cursor-pointer backdrop-blur-xs"
+              className="active-press emerald-outline-btn min-h-[34px] sm:min-h-[42px] px-3 sm:px-5 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap cursor-pointer backdrop-blur-xs"
             >
-              <span className="inline-flex items-center gap-2">
-                <MessageCircle className="w-4 h-4 text-[#F2D174] shrink-0" />
-                Ask AI Companion
-              </span>
-              <ChevronRight className="w-4 h-4 text-[#F2D174] shrink-0" />
+              <MessageCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#F2D174] shrink-0" />
+              <span>Ask AI Companion</span>
+              <ChevronRight className="w-3 h-3 sm:w-4 sm:h-4 text-[#F2D174] shrink-0" />
             </button>
           </div>
         </div>
       </section>
 
       {/* Next Prayer Royal Emerald Countdown Banner */}
-      <section className="royal-emerald-card relative overflow-hidden rounded-[22px] px-4 py-4 sm:px-6 sm:py-5 text-[#FFFDF7]">
-        <div className="royal-lattice-overlay pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
-        <div className="relative flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3 sm:gap-5 w-full sm:w-auto justify-center sm:justify-start">
-            <NextPrayerDomeArt className="w-24 h-20 sm:w-32 sm:h-24 shrink-0 hidden xs:block sm:block" />
-            <div className="text-center sm:text-left space-y-0.5">
-              <p className="text-xs sm:text-sm font-medium text-[#EFE6CF]/90">Next Prayer</p>
-              <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#FFFDF7] leading-none">
+      <section className="royal-emerald-card relative overflow-hidden rounded-[16px] sm:rounded-[20px] px-2.5 py-2.5 sm:px-5 sm:py-4 text-[#FFFDF7]">
+        <div className="royal-lattice-overlay pointer-events-none absolute inset-0 opacity-50" aria-hidden="true" />
+        <div className="relative flex flex-row items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+            <NextPrayerDomeArt className="w-[54px] h-[44px] sm:w-28 sm:h-22 shrink-0" />
+            <div className="text-left space-y-0 min-w-0">
+              <p className="text-[9.5px] sm:text-xs font-medium text-[#EFE6CF]/90 leading-tight">Next Prayer</p>
+              <h2 className="font-display text-xl sm:text-3xl font-semibold text-[#FFFDF7] leading-tight truncate">
                 {nextPrayer.name}
               </h2>
-              <p className="text-xs sm:text-sm font-medium text-[#F5DB84] inline-flex items-center gap-1.5 pt-1">
-                <Clock className="w-3.5 h-3.5 shrink-0" />
+              <p className="text-[10px] sm:text-xs font-medium text-[#F5DB84] inline-flex items-center gap-1 whitespace-nowrap">
+                <Clock className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 shrink-0" />
                 At {formatTime(nextPrayer.time)}
               </p>
             </div>
           </div>
 
-          <span aria-hidden="true" className="hidden sm:block w-px h-16 bg-gradient-to-b from-transparent via-[#E8BF55]/75 to-transparent" />
+          <span aria-hidden="true" className="w-px h-10 sm:h-14 bg-gradient-to-b from-transparent via-[#E8BF55]/65 to-transparent shrink-0" />
 
           <LiveCountdownTiles prayerTimes={prayerTimes} />
         </div>
@@ -352,37 +348,43 @@ export const TodayView: React.FC<TodayViewProps> = ({
       {/* 6 Signature Quick Access Tiles */}
       <section
         aria-label="Quick Islamic tools"
-        className="grid grid-cols-3 sm:grid-cols-6 gap-2.5 sm:gap-3.5"
+        className="grid grid-cols-6 gap-1.5 sm:gap-3"
       >
         {([
           {
             label: 'Quran',
-            icon: <BookOpen className="w-7 h-7 text-[#073F2C] dark:text-[#F6DC84]" strokeWidth={2} />,
+            short: 'Quran',
+            icon: <BookOpen className="w-5 h-5 sm:w-6 sm:h-6 text-[#073F2C] dark:text-[#F6DC84]" strokeWidth={1.9} />,
             onClick: () => onNavigate('quran'),
           },
           {
             label: 'Prayers',
-            icon: <DomeTileIcon className="w-7 h-7 text-[#073F2C] dark:text-[#F6DC84]" />,
+            short: 'Prayers',
+            icon: <DomeTileIcon className="w-5 h-5 sm:w-6 sm:h-6 text-[#073F2C] dark:text-[#F6DC84]" />,
             onClick: () => onNavigate('prayers'),
           },
           {
             label: 'Duas',
-            icon: <CircleDot className="w-7 h-7 text-[#073F2C] dark:text-[#F6DC84]" strokeWidth={2} />,
+            short: 'Duas',
+            icon: <CircleDot className="w-5 h-5 sm:w-6 sm:h-6 text-[#073F2C] dark:text-[#F6DC84]" strokeWidth={1.9} />,
             onClick: () => onNavigate('duas'),
           },
           {
             label: 'Hijri Calendar',
-            icon: <Calendar className="w-7 h-7 text-[#073F2C] dark:text-[#F6DC84]" strokeWidth={2} />,
+            short: 'Hijri',
+            icon: <Calendar className="w-5 h-5 sm:w-6 sm:h-6 text-[#073F2C] dark:text-[#F6DC84]" strokeWidth={1.9} />,
             onClick: () => (onOpenHub ? onOpenHub('hijri') : onNavigate('hub')),
           },
           {
             label: 'Bayanat',
-            icon: <LanternTileIcon className="w-7 h-7 text-[#073F2C] dark:text-[#F6DC84]" />,
+            short: 'Bayanat',
+            icon: <LanternTileIcon className="w-5 h-5 sm:w-6 sm:h-6 text-[#073F2C] dark:text-[#F6DC84]" />,
             onClick: () => onNavigate('bayanat'),
           },
           {
             label: 'Naat',
-            icon: <Music className="w-7 h-7 text-[#073F2C] dark:text-[#F6DC84]" strokeWidth={2.2} />,
+            short: 'Naat',
+            icon: <Music className="w-5 h-5 sm:w-6 sm:h-6 text-[#073F2C] dark:text-[#F6DC84]" strokeWidth={2} />,
             onClick: () => onNavigate('naat'),
           },
         ] as const).map((tile) => (
@@ -390,24 +392,25 @@ export const TodayView: React.FC<TodayViewProps> = ({
             key={tile.label}
             type="button"
             onClick={tile.onClick}
-            className="active-press royal-ivory-card rounded-2xl px-2 py-3.5 sm:py-4 flex flex-col items-center justify-center gap-1.5 text-center hover:border-[#D4A43C] transition-colors cursor-pointer min-h-[86px] sm:min-h-[96px]"
+            className="active-press royal-ivory-card rounded-xl sm:rounded-2xl px-1 py-2.5 sm:py-3.5 flex flex-col items-center justify-center gap-1 text-center hover:border-[#D4A43C] transition-colors cursor-pointer min-h-[60px] sm:min-h-[84px]"
           >
             {tile.icon}
-            <span className="text-[11px] sm:text-xs font-semibold text-[#0B3526] dark:text-[#F6EEDB] leading-tight">
-              {tile.label}
+            <span className="text-[9.5px] sm:text-xs font-semibold text-[#0B3526] dark:text-[#F6EEDB] leading-tight whitespace-nowrap">
+              <span className="sm:hidden">{tile.short}</span>
+              <span className="hidden sm:inline">{tile.label}</span>
             </span>
           </button>
         ))}
       </section>
 
       {/* Daily 5 Prayers Row */}
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+      <section className="space-y-3 sm:space-y-4 pt-1">
+        <div className="flex flex-wrap items-end justify-between gap-2 sm:gap-3">
           <div>
-            <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#0B3526] dark:text-[#F6DC84]">
+            <h2 className="font-display text-xl sm:text-3xl font-semibold text-[#0B3526] dark:text-[#F6DC84]">
               Today’s Prayers
             </h2>
-            <p className="text-sm text-[#526258] dark:text-[#A6B9AF]">
+            <p className="text-xs sm:text-sm text-[#526258] dark:text-[#A6B9AF]">
               Tap any prayer to mark it completed, or adjust times to match your local masjid.
             </p>
           </div>

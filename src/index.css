@@ -148,8 +148,8 @@
 }
 
 .gold-icon-ring {
-  border: 1.25px solid rgba(235, 194, 88, 0.65);
-  background: rgba(6, 56, 38, 0.75);
+  border: 1px solid rgba(235, 194, 88, 0.55);
+  background: rgba(6, 56, 38, 0.72);
   color: #f6e29c;
 }
 
@@ -164,8 +164,8 @@
 
 .royal-dock {
   background: linear-gradient(180deg, #063d29 0%, #032619 100%);
-  border-top: 2px solid #e2b850;
-  box-shadow: 0 -8px 26px rgba(3, 28, 19, 0.32);
+  border-top: 1px solid rgba(226, 184, 80, 0.65);
+  box-shadow: 0 -6px 20px rgba(3, 28, 19, 0.28);
 }
 
 .royal-footer {
@@ -278,17 +278,23 @@
 }
 
 /* ───────── Accessibility & Typography Preferences ───────── */
+@media (max-width: 639px) {
+  html:not([data-font-scale]),
+  html[data-font-scale='md'] {
+    font-size: 14.5px;
+  }
+}
 html[data-font-scale='sm'] {
-  font-size: 14.5px;
+  font-size: 13.5px;
 }
 html[data-font-scale='md'] {
-  font-size: 16px;
+  font-size: 15.5px;
 }
 html[data-font-scale='lg'] {
-  font-size: 17.5px;
+  font-size: 17px;
 }
 html[data-font-scale='xl'] {
-  font-size: 19px;
+  font-size: 18.5px;
 }
 
 html.a11y-reading-comfort body {
