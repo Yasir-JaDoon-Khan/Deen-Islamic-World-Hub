@@ -16,19 +16,19 @@
   "prefer_related_applications": false,
   "icons": [
     {
-      "src": "/pwa-192x192.png",
+      "src": "/pwa-192x192.png?v=2",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/pwa-512x512.png",
+      "src": "/pwa-512x512.png?v=2",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/pwa-maskable-512x512.png",
+      "src": "/pwa-maskable-512x512.png?v=2",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -40,28 +40,28 @@
       "short_name": "Tasbih",
       "description": "Open the offline digital dhikr and tasbih counter",
       "url": "/?tab=tasbih",
-      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [{ "src": "/pwa-192x192.png?v=2", "sizes": "192x192", "type": "image/png" }]
     },
     {
       "name": "Daily Duas",
       "short_name": "Duas",
       "description": "Read curated morning, evening, and daily supplications",
       "url": "/?tab=duas",
-      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [{ "src": "/pwa-192x192.png?v=2", "sizes": "192x192", "type": "image/png" }]
     },
     {
       "name": "Qibla Compass",
       "short_name": "Qibla",
       "description": "Find the Qibla direction and check today's prayer times",
       "url": "/?tab=qibla",
-      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [{ "src": "/pwa-192x192.png?v=2", "sizes": "192x192", "type": "image/png" }]
     },
     {
       "name": "Quran & Reflections",
       "short_name": "Quran",
       "description": "Browse surahs and daily Quranic reflections offline",
       "url": "/?tab=quran",
-      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [{ "src": "/pwa-192x192.png?v=2", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

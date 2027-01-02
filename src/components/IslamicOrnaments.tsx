@@ -1,56 +1,16 @@
 import React from 'react';
 
-/** Golden Mosque Arch & Crescent brand emblem for the top header */
-export const MosqueBrandEmblem: React.FC<{ className?: string }> = ({ className = 'w-10 h-10' }) => (
-  <svg
-    viewBox="0 0 64 56"
-    fill="none"
-    aria-hidden="true"
-    className={className}
-  >
-    <defs>
-      <linearGradient id="goldEmblemGrad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="#FBE69B" />
-        <stop offset="55%" stopColor="#E4B64B" />
-        <stop offset="100%" stopColor="#B88622" />
-      </linearGradient>
-    </defs>
-    {/* Outer pointed Islamic arch */}
-    <path
-      d="M7 51C9 44 10 29 19 19C25 12 30 9 32 5C34 9 39 12 45 19C54 29 55 44 57 51"
-      stroke="url(#goldEmblemGrad)"
-      strokeWidth="2.4"
-      strokeLinecap="round"
-    />
-    <path
-      d="M11 51H53"
-      stroke="url(#goldEmblemGrad)"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-    />
-    {/* Crescent above central dome */}
-    <path
-      d="M32 15.5C30 15.5 28.5 17 28.5 19C28.5 21 30 22.5 32 22.5C30.8 22 30 20.6 30 19C30 17.4 30.8 16 32 15.5Z"
-      fill="url(#goldEmblemGrad)"
-    />
-    <circle cx="33.5" cy="18.2" r="1.1" fill="url(#goldEmblemGrad)" />
-    {/* Central Dome */}
-    <path
-      d="M21 39C21 30.5 26 26 32 23C38 26 43 30.5 43 39V49H21V39Z"
-      fill="url(#goldEmblemGrad)"
-    />
-    {/* Arched entrance cutout */}
-    <path
-      d="M28.5 49V41.5C28.5 39.2 30.1 37.5 32 36.2C33.9 37.5 35.5 39.2 35.5 41.5V49H28.5Z"
-      fill="#053222"
-    />
-    {/* Twin Minarets */}
-    <path d="M15.5 32L17 27L18.5 32V49H15.5V32Z" fill="url(#goldEmblemGrad)" />
-    <path d="M45.5 32L47 27L48.5 32V49H45.5V32Z" fill="url(#goldEmblemGrad)" />
-    {/* Base domes */}
-    <path d="M11 49V43C11 40.5 12.8 39 14.5 39C16.2 39 18 40.5 18 43V49H11Z" fill="url(#goldEmblemGrad)" opacity="0.88" />
-    <path d="M46 49V43C46 40.5 47.8 39 49.5 39C51.2 39 53 40.5 53 43V49H46Z" fill="url(#goldEmblemGrad)" opacity="0.88" />
-  </svg>
+/** Islamic AI Hub geometric emerald rosette brand emblem */
+export const MosqueBrandEmblem: React.FC<{ className?: string }> = ({ className = 'w-8 h-8' }) => (
+  <img
+    src="/brand-emblem.png?v=2"
+    alt="Islamic AI Hub"
+    width={32}
+    height={32}
+    loading="eager"
+    decoding="async"
+    className={`rounded-full object-cover bg-black ring-1 ring-[#2ED877]/45 shrink-0 ${className}`}
+  />
 );
 
 /** Subtle golden curved arch bottom edge for the top royal header */

@@ -813,7 +813,7 @@ export default function App() {
               onClick={() => handleNavigate('today')}
               className="active-press inline-flex items-center gap-1.5 sm:gap-2 text-left whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <MosqueBrandEmblem className="w-[24px] h-[21px] sm:w-8 sm:h-7 shrink-0" />
+              <MosqueBrandEmblem className="w-[26px] h-[26px] sm:w-8 sm:h-8 shrink-0" />
               <span className="font-display text-[16px] sm:text-xl lg:text-[23px] font-semibold tracking-tight leading-none text-[#FBF5E6]">
                 Islamic AI Hub
               </span>
@@ -1077,7 +1077,7 @@ export default function App() {
         <div className="max-w-[90rem] mx-auto space-y-4 text-xs text-[#DFD7C4]/90">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <MosqueBrandEmblem className="w-8 h-7 shrink-0" />
+              <MosqueBrandEmblem className="w-8 h-8 shrink-0" />
               <span className="font-display text-xl font-semibold text-[#F6DC84]">
                 Islamic AI Hub
               </span>
