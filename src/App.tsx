@@ -888,17 +888,19 @@ export default function App() {
         key={activeTab}
         className="animate-app-view flex-1 w-full max-w-[90rem] mx-auto px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-4 pb-18 md:pb-10"
       >
-        <div className="mb-2 sm:mb-3 flex items-center">
-          <button
-            type="button"
-            onClick={handleGoBack}
-            aria-label="Go back to previous page"
-            title="Back"
-            className="royal-back-btn w-[34px] h-[34px] sm:w-9 sm:h-9 rounded-full inline-flex items-center justify-center shrink-0 cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4 shrink-0" strokeWidth={2.25} />
-          </button>
-        </div>
+        {activeTab !== 'today' && (
+          <div className="mb-2 sm:mb-3 flex items-center">
+            <button
+              type="button"
+              onClick={handleGoBack}
+              aria-label="Go back to previous page"
+              title="Back"
+              className="royal-back-btn w-[34px] h-[34px] sm:w-9 sm:h-9 rounded-full inline-flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4 shrink-0" strokeWidth={2.25} />
+            </button>
+          </div>
+        )}
         <Suspense
           fallback={
             <div className="space-y-3 py-2" aria-busy="true" aria-label="Loading view">
