@@ -1,7 +1,7 @@
 /* Islamic AI Hub Offline-Capable PWA Service Worker */
 const CACHE_PREFIX = 'noor-pwa-';
-const SHELL_CACHE = `${CACHE_PREFIX}shell-v2`;
-const RUNTIME_CACHE = `${CACHE_PREFIX}runtime-v2`;
+const SHELL_CACHE = `${CACHE_PREFIX}shell-v3`;
+const RUNTIME_CACHE = `${CACHE_PREFIX}runtime-v3`;
 const FONT_CACHE = `${CACHE_PREFIX}fonts-v1`;
 
 /* Preserved separately by the app for user-saved offline Naat & Nasheed MP3s:

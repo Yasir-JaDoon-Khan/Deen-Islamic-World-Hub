@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   Bookmark,
@@ -9,9 +9,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Loader2,
   MessageCircle,
+  Play,
   RotateCcw,
   Search,
+  Square,
   Volume2,
 } from 'lucide-react';
 import { AUTHENTIC_HADITHS, HADITH_CATEGORIES, type HadithCategory } from '../data/hadithLibraryData';
@@ -54,30 +57,121 @@ const SURAH_NAMES_SHORT: readonly string[] = [
   'Al-Falaq', 'An-Nas',
 ];
 
-function speakArabic(text: string) {
-  try {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ar-SA';
-    u.rate = 0.85;
-    window.speechSynthesis.speak(u);
-  } catch {
-    // ignore speech errors
-  }
+const arabicAudioUrlCache = new Map<string, string>();
+
+function speakWithBrowserFallback(text: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    try {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        resolve(false);
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      const voices = window.speechSynthesis.getVoices();
+      const arabicVoice = voices.find((v) => v.lang.toLowerCase().startsWith('ar'));
+      if (arabicVoice) {
+        utterance.voice = arabicVoice;
+        utterance.lang = arabicVoice.lang;
+      } else {
+        utterance.lang = 'ar-SA';
+      }
+      utterance.rate = 0.85;
+      utterance.pitch = 1;
+      utterance.onend = () => resolve(true);
+      utterance.onerror = () => resolve(false);
+      window.speechSynthesis.speak(utterance);
+      // Safety fallback in case a mobile browser swallows onend
+      window.setTimeout(() => {
+        if (!window.speechSynthesis.speaking) resolve(true);
+      }, 4500);
+    } catch {
+      resolve(false);
+    }
+  });
 }
 
-/* ─────────────────────── 1. AUTHENTIC HADITH LIBRARY ─────────────────────── */
+function speakArabic(text: string) {
+  void speakWithBrowserFallback(text);
+}
+
+/* ─────────────────────── 1. AUTHENTIC HADITH LIBRARY (300+ VERIFIED) ─────────────────────── */
+interface VerifiedHadithEntry {
+  id: string;
+  collection: string;
+  number: number;
+  reference: string;
+  section: string;
+  arabic: string;
+  translation: string;
+}
+
+let cachedVerifiedHadiths300: VerifiedHadithEntry[] | null = null;
+const HADITH_PAGE_SIZE = 20;
+
 export const HadithLibraryPanel: React.FC<{
   bookmarks: BookmarkItem[];
   onToggleBookmark: (item: Omit<BookmarkItem, 'savedAt'>) => void;
   onAskAi: (prompt: string, mode: CompanionMode) => void;
 }> = ({ bookmarks, onToggleBookmark, onAskAi }) => {
-  const [query, setQuery] = useState('');
+  const [libraryScope, setLibraryScope] = useState<'all' | 'featured' | 'nawawi' | 'bukhari'>('all');
+  const [sectionFilter, setSectionFilter] = useState<string>('All');
   const [category, setCategory] = useState<'All' | HadithCategory>('All');
+  const [query, setQuery] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState<number>(HADITH_PAGE_SIZE);
 
-  const filtered = useMemo(() => {
+  const [verified300, setVerified300] = useState<VerifiedHadithEntry[]>(
+    () => cachedVerifiedHadiths300 ?? []
+  );
+  const [loading300, setLoading300] = useState<boolean>(() => !cachedVerifiedHadiths300);
+  const [load300Error, setLoad300Error] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (cachedVerifiedHadiths300) return;
+    let active = true;
+    setLoading300(true);
+    setLoad300Error(null);
+    fetch('/data/verified-hadiths-300.json')
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json() as Promise<VerifiedHadithEntry[]>;
+      })
+      .then((data) => {
+        if (!active) return;
+        const safe = Array.isArray(data) ? data : [];
+        cachedVerifiedHadiths300 = safe;
+        setVerified300(safe);
+      })
+      .catch(() => {
+        if (!active) return;
+        setLoad300Error('Could not load the extended 300-Hadith archive right now. Showing curated narrations.');
+      })
+      .finally(() => {
+        if (active) setLoading300(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const availableSections = useMemo(() => {
+    const names = Array.from(new Set(verified300.map((h) => h.section).filter(Boolean)));
+    return ['All', ...names];
+  }, [verified300]);
+
+  const { nawawiCount, bukhariCount } = useMemo(() => {
+    let nawawi = 0;
+    let bukhari = 0;
+    for (const h of verified300) {
+      const col = h.collection.toLowerCase();
+      if (col.includes('nawawi')) nawawi += 1;
+      else if (col.includes('bukhari')) bukhari += 1;
+    }
+    return { nawawiCount: nawawi || 39, bukhariCount: bukhari || 261 };
+  }, [verified300]);
+
+  const filteredFeatured = useMemo(() => {
     const q = query.trim().toLowerCase();
     return AUTHENTIC_HADITHS.filter((h) => {
       if (category !== 'All' && h.category !== category) return false;
@@ -93,6 +187,28 @@ export const HadithLibraryPanel: React.FC<{
     });
   }, [query, category]);
 
+  const filtered300 = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return verified300.filter((h) => {
+      if (libraryScope === 'nawawi' && !h.collection.toLowerCase().includes('nawawi')) return false;
+      if (libraryScope === 'bukhari' && !h.collection.toLowerCase().includes('bukhari')) return false;
+      if (sectionFilter !== 'All' && h.section !== sectionFilter) return false;
+      if (!q) return true;
+      return (
+        h.reference.toLowerCase().includes(q) ||
+        h.collection.toLowerCase().includes(q) ||
+        h.section.toLowerCase().includes(q) ||
+        h.translation.toLowerCase().includes(q) ||
+        String(h.number) === q ||
+        h.arabic.includes(query.trim())
+      );
+    });
+  }, [verified300, libraryScope, sectionFilter, query]);
+
+  const showFeaturedOnly = libraryScope === 'featured';
+  const totalMatches = showFeaturedOnly ? filteredFeatured.length : filtered300.length;
+  const shown300 = filtered300.slice(0, visibleCount);
+
   const handleCopy = async (id: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -104,140 +220,323 @@ export const HadithLibraryPanel: React.FC<{
   };
 
   return (
-    <div className="space-y-5">
-      <div className="rounded-2xl bg-[#E6EFE9]/80 dark:bg-[#142521] border border-[#073F2C]/15 dark:border-[#F6DC84]/20 p-4 text-xs text-[#26413B] dark:text-[#CBE3DD] leading-relaxed">
-        <strong className="font-semibold">Source Distinction:</strong> Each narration below is from verified classical collections (Sahih al-Bukhari, Sahih Muslim, Jami&apos; at-Tirmidhi, Sunan Abi Dawud, and An-Nawawi&apos;s 40 Hadith) with exact reference numbers. Scholarly notes and AI explanations are clearly separated from the Hadith text.
+    <div className="space-y-4">
+      <div className="rounded-2xl bg-[#E6EFE9]/80 dark:bg-[#142521] border border-[#073F2C]/15 dark:border-[#F6DC84]/20 p-3.5 sm:p-4 text-xs text-[#26413B] dark:text-[#CBE3DD] leading-relaxed">
+        <strong className="font-semibold">300+ Verified Authentic Narrations:</strong> Includes{' '}
+        <strong>{verified300.length || 300}</strong> verbatim narrations (Arabic &amp; English) from{' '}
+        <em>Al-Arba&apos;in an-Nawawiyyah</em> ({nawawiCount}) and <em>Sahih al-Bukhari</em> ({bukhariCount}: Books 1–5: Revelation, Belief, Knowledge, Wudu&apos;, Ghusl) plus{' '}
+        <strong>{AUTHENTIC_HADITHS.length}</strong> featured narrations with transliteration &amp; scholarly notes. Every reference number is authentic and stored for offline access.
       </div>
 
-      <div className="flex flex-col gap-3">
+      {/* Collection Scope Tabs */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {([
+          ['all', `All Verified (${verified300.length || 300})`],
+          ['featured', `Featured (${AUTHENTIC_HADITHS.length})`],
+          ['nawawi', `An-Nawawi (${nawawiCount})`],
+          ['bukhari', `Sahih al-Bukhari (${bukhariCount})`],
+        ] as const).map(([scopeId, label]) => (
+          <button
+            key={scopeId}
+            type="button"
+            onClick={() => {
+              setLibraryScope(scopeId);
+              setSectionFilter('All');
+              setVisibleCount(HADITH_PAGE_SIZE);
+            }}
+            className={`min-h-[34px] px-3.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              libraryScope === scopeId
+                ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710]'
+                : 'bg-[#FFFDF7] dark:bg-[#09241B] text-[#526258] dark:text-[#A6B9AF] border border-[#C9962F]/25 dark:border-[#E6BD58]/22'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* Search & Book/Category Filters */}
+      <div className="flex flex-col gap-2.5">
         <div className="relative">
           <Search className="w-4 h-4 text-[#526258] dark:text-[#A6B9AF] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search authentic Hadith by meaning, narrator, or reference (e.g. Bukhari 1)…"
-            className="w-full min-h-[44px] pl-10 pr-4 rounded-xl bg-[#FFFDF7] dark:bg-[#09241B] border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-sm text-[#0F2B21] dark:text-[#F7F1E2] focus:outline-none focus:ring-2 focus:ring-[#073F2C]/35"
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setVisibleCount(HADITH_PAGE_SIZE);
+            }}
+            placeholder="Search 300 Hadiths by topic, keyword, Arabic text, or number (e.g. Bukhari 50, Nawawi 13)…"
+            className="w-full min-h-[42px] pl-10 pr-4 rounded-xl bg-[#FFFDF7] dark:bg-[#09241B] border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-sm text-[#0F2B21] dark:text-[#F7F1E2] focus:outline-none focus:ring-2 focus:ring-[#073F2C]/35"
           />
         </div>
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          {(['All', ...HADITH_CATEGORIES] as const).map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategory(cat)}
-              className={`min-h-[34px] px-3.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                category === cat
-                  ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710]'
-                  : 'bg-[#FFFDF7] dark:bg-[#09241B] text-[#526258] dark:text-[#A6B9AF] border border-[#C9962F]/25 dark:border-[#E6BD58]/22'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
+
+        {showFeaturedOnly ? (
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {(['All', ...HADITH_CATEGORIES] as const).map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategory(cat)}
+                className={`min-h-[32px] px-3 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  category === cat
+                    ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710]'
+                    : 'bg-[#FFFDF7] dark:bg-[#09241B] text-[#526258] dark:text-[#A6B9AF] border border-[#C9962F]/25 dark:border-[#E6BD58]/22'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        ) : (
+          availableSections.length > 1 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {availableSections.map((sec) => (
+                <button
+                  key={sec}
+                  type="button"
+                  onClick={() => {
+                    setSectionFilter(sec);
+                    setVisibleCount(HADITH_PAGE_SIZE);
+                  }}
+                  className={`min-h-[32px] px-3 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    sectionFilter === sec
+                      ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710]'
+                      : 'bg-[#FFFDF7] dark:bg-[#09241B] text-[#526258] dark:text-[#A6B9AF] border border-[#C9962F]/25 dark:border-[#E6BD58]/22'
+                  }`}
+                >
+                  {sec}
+                </button>
+              ))}
+            </div>
+          )
+        )}
       </div>
+
+      {load300Error && (
+        <div className="rounded-xl border border-[#C9962F]/40 bg-[#FDF6E1] dark:bg-[#0F3125] p-3 text-xs text-[#6B4A0E] dark:text-[#F6DC84]">
+          {load300Error}
+        </div>
+      )}
 
       <p className="text-xs text-[#526258] dark:text-[#A6B9AF]">
-        Showing {filtered.length} verified narrations
+        {loading300 && !showFeaturedOnly
+          ? 'Loading 300 verified narrations…'
+          : showFeaturedOnly
+            ? `Showing ${totalMatches} featured narrations`
+            : `Showing ${shown300.length} of ${totalMatches} verified narrations`}
       </p>
 
-      <div className="grid grid-cols-1 gap-4">
-        {filtered.map((h) => {
-          const saved = bookmarks.some((b) => b.id === h.id);
-          return (
-            <article
-              key={h.id}
-              className="rounded-2xl bg-[#FFFDF7] dark:bg-[#09241B] border border-[#C9962F]/25 dark:border-[#E6BD58]/22 p-5 sm:p-6 space-y-4"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <p className="text-[11px] font-semibold text-[#8E6312] dark:text-[#E6BD58]">
-                    Hadith · {h.grade} · {h.category}
-                  </p>
-                  <h3 className="font-display text-2xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
-                    {h.title}
-                  </h3>
-                  <p className="text-xs text-[#526258] dark:text-[#A6B9AF]">
-                    Narrated by {h.narrator}
-                  </p>
+      {showFeaturedOnly ? (
+        <div className="grid grid-cols-1 gap-3.5">
+          {filteredFeatured.map((h) => {
+            const saved = bookmarks.some((b) => b.id === h.id);
+            return (
+              <article
+                key={h.id}
+                className="rounded-2xl bg-[#FFFDF7] dark:bg-[#09241B] border border-[#C9962F]/25 dark:border-[#E6BD58]/22 p-4 sm:p-5 space-y-3.5"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-semibold text-[#8E6312] dark:text-[#E6BD58]">
+                      Hadith · {h.grade} · {h.category}
+                    </p>
+                    <h3 className="font-display text-2xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
+                      {h.title}
+                    </h3>
+                    <p className="text-xs text-[#526258] dark:text-[#A6B9AF]">
+                      Narrated by {h.narrator}
+                    </p>
+                  </div>
+                  <span className="text-xs font-mono-num text-[#073F2C] dark:text-[#F6DC84] bg-[#E6EFE9] dark:bg-[#E6BD58]/15 px-3 py-1 rounded-lg">
+                    {h.reference}
+                  </span>
                 </div>
-                <span className="text-xs font-mono-num text-[#073F2C] dark:text-[#F6DC84] bg-[#E6EFE9] dark:bg-[#E6BD58]/15 px-3 py-1.5 rounded-lg">
-                  {h.reference}
-                </span>
+
+                <p dir="rtl" className="font-arabic text-right text-2xl sm:text-3xl leading-[2.05] text-[#0F2B21] dark:text-[#F7F1E2]">
+                  {h.arabic}
+                </p>
+                <p className="text-xs italic text-[#073F2C] dark:text-[#F6DC84]">{h.transliteration}</p>
+                <p className="text-sm text-[#26322F] dark:text-[#DDE4E1] leading-relaxed">
+                  “{h.translation}”
+                </p>
+
+                <p className="text-xs text-[#526258] dark:text-[#A6B9AF] pt-2.5 border-t border-[#C9962F]/18 dark:border-[#E6BD58]/16 leading-relaxed">
+                  <span className="font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">Scholarly context: </span>
+                  {h.reflectionNote}
+                </p>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => speakArabic(h.arabic)}
+                    className="min-h-[34px] px-3 rounded-lg bg-[#F8F2E4] dark:bg-[#041710] border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs font-medium text-[#0F2B21] dark:text-[#F7F1E2] inline-flex items-center gap-1.5 hover:border-[#073F2C]/50 cursor-pointer"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" />
+                    Listen Arabic
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCopy(
+                        h.id,
+                        `${h.title}\n${h.arabic}\n"${h.translation}"\n— ${h.reference} (Narrated by ${h.narrator})`
+                      )
+                    }
+                    className="min-h-[34px] px-3 rounded-lg bg-[#F8F2E4] dark:bg-[#041710] border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs font-medium text-[#0F2B21] dark:text-[#F7F1E2] inline-flex items-center gap-1.5 hover:border-[#073F2C]/50 cursor-pointer"
+                  >
+                    {copiedId === h.id ? <Check className="w-3.5 h-3.5 text-[#073F2C]" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedId === h.id ? 'Copied' : 'Copy'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onToggleBookmark({
+                        id: h.id,
+                        kind: 'reflection',
+                        title: h.title,
+                        arabic: h.arabic,
+                        transliteration: h.transliteration,
+                        content: h.translation,
+                        source: h.reference,
+                      })
+                    }
+                    className="min-h-[34px] px-3 rounded-lg bg-[#F8F2E4] dark:bg-[#041710] border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs font-medium text-[#0F2B21] dark:text-[#F7F1E2] inline-flex items-center gap-1.5 hover:border-[#073F2C]/50 cursor-pointer"
+                  >
+                    <Bookmark className={`w-3.5 h-3.5 ${saved ? 'fill-[#8E6312] text-[#8E6312]' : ''}`} />
+                    {saved ? 'Saved' : 'Save'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAskAi(
+                        `Please give a clear, grounded AI-generated explanation of this Hadith (${h.reference}): "${h.translation}" and practical ways to apply it today. Clearly separate Hadith text from scholarly commentary and AI explanation.`,
+                        'general'
+                      )
+                    }
+                    className="min-h-[34px] px-3.5 rounded-lg bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710] text-xs font-semibold inline-flex items-center gap-1.5 ml-auto cursor-pointer"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    Explain with AI
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {loading300 ? (
+            <div className="space-y-3">
+              <div className="h-36 rounded-2xl bg-[#EAE0C8]/65 dark:bg-[#0D3024]/70 animate-pulse" />
+              <div className="h-36 rounded-2xl bg-[#EAE0C8]/50 dark:bg-[#0D3024]/50 animate-pulse" />
+            </div>
+          ) : shown300.length === 0 ? (
+            <div className="rounded-2xl bg-[#FFFDF7] dark:bg-[#09241B] border border-[#C9962F]/25 p-6 text-center text-sm text-[#526258] dark:text-[#A6B9AF]">
+              No Hadiths matched your search. Try clearing the search box or switching collections.
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 gap-3.5">
+                {shown300.map((h) => {
+                  const saved = bookmarks.some((b) => b.id === h.id);
+                  return (
+                    <article
+                      key={h.id}
+                      className="rounded-2xl bg-[#FFFDF7] dark:bg-[#09241B] border border-[#C9962F]/25 dark:border-[#E6BD58]/22 p-4 sm:p-5 space-y-3"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <p className="text-[11px] font-semibold text-[#8E6312] dark:text-[#E6BD58]">
+                            {h.collection} · {h.section}
+                          </p>
+                          <h3 className="font-display text-xl sm:text-2xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
+                            {h.reference}
+                          </h3>
+                        </div>
+                        <span className="text-xs font-mono-num text-[#073F2C] dark:text-[#F6DC84] bg-[#E6EFE9] dark:bg-[#E6BD58]/15 px-2.5 py-1 rounded-lg">
+                          #{h.number}
+                        </span>
+                      </div>
+
+                      <p dir="rtl" className="font-arabic text-right text-xl sm:text-2xl leading-[2.0] text-[#0F2B21] dark:text-[#F7F1E2]">
+                        {h.arabic}
+                      </p>
+                      <p className="text-sm text-[#26322F] dark:text-[#DDE4E1] leading-relaxed">
+                        {h.translation}
+                      </p>
+
+                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#C9962F]/15 dark:border-[#E6BD58]/15">
+                        <button
+                          type="button"
+                          onClick={() => speakArabic(h.arabic)}
+                          className="min-h-[32px] px-2.5 rounded-lg bg-[#F8F2E4] dark:bg-[#041710] border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs font-medium text-[#0F2B21] dark:text-[#F7F1E2] inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                          Listen
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleCopy(h.id, `${h.arabic}\n\n"${h.translation}"\n— ${h.reference}`)
+                          }
+                          className="min-h-[32px] px-2.5 rounded-lg bg-[#F8F2E4] dark:bg-[#041710] border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs font-medium text-[#0F2B21] dark:text-[#F7F1E2] inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          {copiedId === h.id ? <Check className="w-3.5 h-3.5 text-[#073F2C]" /> : <Copy className="w-3.5 h-3.5" />}
+                          {copiedId === h.id ? 'Copied' : 'Copy'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onToggleBookmark({
+                              id: h.id,
+                              kind: 'reflection',
+                              title: h.reference,
+                              arabic: h.arabic,
+                              transliteration: '',
+                              content: h.translation,
+                              source: h.reference,
+                            })
+                          }
+                          className="min-h-[32px] px-2.5 rounded-lg bg-[#F8F2E4] dark:bg-[#041710] border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs font-medium text-[#0F2B21] dark:text-[#F7F1E2] inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Bookmark className={`w-3.5 h-3.5 ${saved ? 'fill-[#8E6312] text-[#8E6312]' : ''}`} />
+                          {saved ? 'Saved' : 'Save'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onAskAi(
+                              `Please explain this authentic Hadith (${h.reference}): "${h.translation}" clearly and respectfully, separating the Hadith text from scholarly commentary and AI explanation.`,
+                              'general'
+                            )
+                          }
+                          className="min-h-[32px] px-3 rounded-lg bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710] text-xs font-semibold inline-flex items-center gap-1.5 ml-auto cursor-pointer"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          Explain
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
 
-              <p dir="rtl" className="font-arabic text-right text-2xl sm:text-3xl leading-[2.1] text-[#0F2B21] dark:text-[#F7F1E2]">
-                {h.arabic}
-              </p>
-              <p className="text-xs italic text-[#073F2C] dark:text-[#F6DC84]">{h.transliteration}</p>
-              <p className="text-sm sm:text-[15px] text-[#26322F] dark:text-[#DDE4E1] leading-relaxed">
-                “{h.translation}”
-              </p>
-
-              <p className="text-xs text-[#526258] dark:text-[#A6B9AF] pt-3 border-t border-[#C9962F]/18 dark:border-[#E6BD58]/16 leading-relaxed">
-                <span className="font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">Scholarly context: </span>
-                {h.reflectionNote}
-              </p>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => speakArabic(h.arabic)}
-                  className="min-h-[36px] px-3 rounded-lg bg-[#F8F2E4] dark:bg-[#041710] border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs font-medium text-[#0F2B21] dark:text-[#F7F1E2] inline-flex items-center gap-1.5 hover:border-[#073F2C]/50 cursor-pointer"
-                >
-                  <Volume2 className="w-3.5 h-3.5" />
-                  Listen Arabic
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleCopy(
-                      h.id,
-                      `${h.title}\n${h.arabic}\n"${h.translation}"\n— ${h.reference} (Narrated by ${h.narrator})`
-                    )
-                  }
-                  className="min-h-[36px] px-3 rounded-lg bg-[#F8F2E4] dark:bg-[#041710] border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs font-medium text-[#0F2B21] dark:text-[#F7F1E2] inline-flex items-center gap-1.5 hover:border-[#073F2C]/50 cursor-pointer"
-                >
-                  {copiedId === h.id ? <Check className="w-3.5 h-3.5 text-[#073F2C]" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copiedId === h.id ? 'Copied' : 'Copy'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onToggleBookmark({
-                      id: h.id,
-                      kind: 'reflection',
-                      title: h.title,
-                      arabic: h.arabic,
-                      transliteration: h.transliteration,
-                      content: h.translation,
-                      source: h.reference,
-                    })
-                  }
-                  className="min-h-[36px] px-3 rounded-lg bg-[#F8F2E4] dark:bg-[#041710] border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs font-medium text-[#0F2B21] dark:text-[#F7F1E2] inline-flex items-center gap-1.5 hover:border-[#073F2C]/50 cursor-pointer"
-                >
-                  <Bookmark className={`w-3.5 h-3.5 ${saved ? 'fill-[#8E6312] text-[#8E6312]' : ''}`} />
-                  {saved ? 'Saved' : 'Save'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onAskAi(
-                      `Please give a clear, grounded AI-generated explanation of this Hadith (${h.reference}): "${h.translation}" and practical ways to apply it today. Clearly separate Hadith text from scholarly commentary and AI explanation.`,
-                      'general'
-                    )
-                  }
-                  className="min-h-[36px] px-3.5 rounded-lg bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710] text-xs font-semibold inline-flex items-center gap-1.5 ml-auto cursor-pointer"
-                >
-                  <MessageCircle className="w-3.5 h-3.5" />
-                  Explain with AI
-                </button>
-              </div>
-            </article>
-          );
-        })}
-      </div>
+              {visibleCount < totalMatches && (
+                <div className="flex justify-center pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount((prev) => prev + HADITH_PAGE_SIZE)}
+                    className="min-h-[40px] px-5 rounded-xl bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710] text-xs sm:text-sm font-semibold cursor-pointer active-press"
+                  >
+                    Load {Math.min(HADITH_PAGE_SIZE, totalMatches - visibleCount)} More Hadiths ({totalMatches - visibleCount} remaining)
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 };
@@ -250,10 +549,25 @@ interface HijriDateParts {
   monthName: string;
 }
 
+const HIJRI_MONTH_NAMES: readonly string[] = [
+  'Muharram',
+  'Safar',
+  'Rabi’ al-Awwal',
+  'Rabi’ al-Thani',
+  'Jumada al-Ula',
+  'Jumada al-Thani',
+  'Rajab',
+  'Sha’ban',
+  'Ramadan',
+  'Shawwal',
+  'Dhu al-Qi’dah',
+  'Dhu al-Hijjah',
+];
+
 function getHijriParts(date: Date, dayOffset = 0): HijriDateParts {
   const adjusted = new Date(date.getTime() + dayOffset * 86_400_000);
   try {
-    const fmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
+    const fmt = new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura', {
       day: 'numeric',
       month: 'numeric',
       year: 'numeric',
@@ -262,9 +576,7 @@ function getHijriParts(date: Date, dayOffset = 0): HijriDateParts {
     const day = Number(parts.find((p) => p.type === 'day')?.value || 1);
     const month = Number(parts.find((p) => p.type === 'month')?.value || 1);
     const year = Number(parts.find((p) => p.type === 'year')?.value || 1448);
-    const monthName = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
-      month: 'long',
-    }).format(adjusted);
+    const monthName = HIJRI_MONTH_NAMES[Math.max(0, Math.min(11, month - 1))] || 'Muharram';
     return { day, month, year, monthName };
   } catch {
     return { day: 1, month: 1, year: 1448, monthName: 'Muharram' };
@@ -801,6 +1113,164 @@ export const ArabicLearningPanel: React.FC = () => {
   const [progress, setProgress] = useState<ArabicProgressState>(() => loadArabicProgress());
   const [flippedId, setFlippedId] = useState<string | null>(null);
 
+  const [loadingId, setLoadingId] = useState<string | null>(null);
+  const [playingId, setPlayingId] = useState<string | null>(null);
+  const [playingAll, setPlayingAll] = useState(false);
+  const [audioNotice, setAudioNotice] = useState<string | null>(null);
+
+  const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const playAllCancelledRef = useRef(true);
+  const playbackTokenRef = useRef(0);
+
+  const stopAudio = (clearNotice = false) => {
+    playbackTokenRef.current += 1;
+    playAllCancelledRef.current = true;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    if (audioElRef.current) {
+      audioElRef.current.onended = null;
+      audioElRef.current.onerror = null;
+      audioElRef.current.pause();
+      audioElRef.current.currentTime = 0;
+    }
+    try {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    } catch {
+      // ignore
+    }
+    setLoadingId(null);
+    setPlayingId(null);
+    setPlayingAll(false);
+    if (clearNotice) setAudioNotice(null);
+  };
+
+  useEffect(() => {
+    return () => {
+      playAllCancelledRef.current = true;
+      abortRef.current?.abort();
+      if (audioElRef.current) {
+        audioElRef.current.pause();
+        audioElRef.current = null;
+      }
+      try {
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+        }
+      } catch {
+        // ignore
+      }
+    };
+  }, []);
+
+  const playArabicClip = async (
+    id: string,
+    text: string,
+    token: number
+  ): Promise<'played' | 'stopped' | 'error'> => {
+    const cacheKey = `${id}:${text}`;
+    setLoadingId(id);
+    setPlayingId(null);
+
+    try {
+      let blobUrl = arabicAudioUrlCache.get(cacheKey);
+      if (!blobUrl) {
+        const controller = new AbortController();
+        abortRef.current = controller;
+        const res = await fetch('/api/tts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, lang: 'ar', voice: 'Charon' }),
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          throw new Error(`TTS unavailable (${res.status})`);
+        }
+        const blob = await res.blob();
+        if (blob.size < 200) {
+          throw new Error('Empty audio response');
+        }
+        blobUrl = URL.createObjectURL(blob);
+        arabicAudioUrlCache.set(cacheKey, blobUrl);
+      }
+
+      if (playbackTokenRef.current !== token) return 'stopped';
+
+      const audio = audioElRef.current ?? new Audio();
+      audioElRef.current = audio;
+      audio.src = blobUrl;
+      audio.preload = 'auto';
+
+      setLoadingId(null);
+      setPlayingId(id);
+
+      const finished = await new Promise<'played' | 'stopped' | 'error'>((resolve) => {
+        audio.onended = () => resolve('played');
+        audio.onerror = () => resolve('error');
+        audio.play().catch(() => resolve('error'));
+      });
+
+      if (playbackTokenRef.current !== token) return 'stopped';
+      setPlayingId(null);
+      return finished;
+    } catch (err) {
+      if (playbackTokenRef.current !== token) return 'stopped';
+      if (err instanceof DOMException && err.name === 'AbortError') return 'stopped';
+
+      // Fallback to device Arabic speech synthesis when server TTS is unavailable/offline
+      setLoadingId(null);
+      setPlayingId(id);
+      const ok = await speakWithBrowserFallback(text);
+      if (playbackTokenRef.current !== token) return 'stopped';
+      setPlayingId(null);
+      if (ok) {
+        setAudioNotice('Playing with your device’s built-in Arabic voice.');
+        return 'played';
+      }
+      setAudioNotice('Audio could not play on this device. Please check your internet connection or try again.');
+      return 'error';
+    }
+  };
+
+  const handleTogglePlaySingle = async (id: string, text: string) => {
+    if (playingId === id || loadingId === id) {
+      stopAudio(true);
+      return;
+    }
+    stopAudio(true);
+    const token = ++playbackTokenRef.current;
+    playAllCancelledRef.current = true;
+    await playArabicClip(id, text, token);
+  };
+
+  const handlePlayAllAlphabet = async () => {
+    if (playingAll) {
+      stopAudio(true);
+      return;
+    }
+    stopAudio(true);
+    playAllCancelledRef.current = false;
+    setPlayingAll(true);
+    const token = ++playbackTokenRef.current;
+
+    for (const item of ARABIC_ALPHABET) {
+      if (playAllCancelledRef.current || playbackTokenRef.current !== token) break;
+      const result = await playArabicClip(item.id, `${item.arabicName}، ${item.exampleWord}`, token);
+      if (result !== 'played' || playAllCancelledRef.current || playbackTokenRef.current !== token) {
+        break;
+      }
+      await new Promise((r) => window.setTimeout(r, 280));
+    }
+
+    if (playbackTokenRef.current === token) {
+      setPlayingAll(false);
+      setPlayingId(null);
+      setLoadingId(null);
+    }
+  };
+
   const toggleLetter = (id: string) => {
     const exists = progress.masteredLetters.includes(id);
     const next: ArabicProgressState = {
@@ -826,13 +1296,16 @@ export const ArabicLearningPanel: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setSubTab('alphabet')}
-            className={`min-h-[38px] px-4 rounded-xl text-xs font-semibold cursor-pointer ${
+            onClick={() => {
+              stopAudio(true);
+              setSubTab('alphabet');
+            }}
+            className={`min-h-[36px] px-3.5 rounded-xl text-xs font-semibold cursor-pointer ${
               subTab === 'alphabet'
                 ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710]'
                 : 'bg-[#FFFDF7] dark:bg-[#09241B] border border-[#C9962F]/28 dark:border-[#E6BD58]/25'
@@ -842,8 +1315,11 @@ export const ArabicLearningPanel: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => setSubTab('vocab')}
-            className={`min-h-[38px] px-4 rounded-xl text-xs font-semibold cursor-pointer ${
+            onClick={() => {
+              stopAudio(true);
+              setSubTab('vocab');
+            }}
+            className={`min-h-[36px] px-3.5 rounded-xl text-xs font-semibold cursor-pointer ${
               subTab === 'vocab'
                 ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710]'
                 : 'bg-[#FFFDF7] dark:bg-[#09241B] border border-[#C9962F]/28 dark:border-[#E6BD58]/25'
@@ -851,44 +1327,113 @@ export const ArabicLearningPanel: React.FC = () => {
           >
             Quranic Words ({progress.masteredWords.length}/{QURANIC_VOCABULARY.length})
           </button>
+
+          {subTab === 'alphabet' && (
+            <button
+              type="button"
+              onClick={() => void handlePlayAllAlphabet()}
+              className={`min-h-[36px] px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                playingAll
+                  ? 'bg-[#C9962F] text-[#041710]'
+                  : 'bg-[#F1E8D3] dark:bg-[#0F3125] border border-[#C9962F]/35 dark:border-[#E6BD58]/35 text-[#073F2C] dark:text-[#F6DC84] hover:border-[#C9962F]'
+              }`}
+            >
+              {playingAll ? (
+                <>
+                  <Square className="w-3 h-3 fill-current" />
+                  Stop Audio
+                </>
+              ) : (
+                <>
+                  <Play className="w-3 h-3 fill-current" />
+                  Play All 28
+                </>
+              )}
+            </button>
+          )}
         </div>
         <p className="text-xs text-[#526258] dark:text-[#A6B9AF]">
-          Tap Listen to hear pronunciation, or mark each item learned.
+          Tap any letter or Listen button to hear clear Classical Arabic pronunciation.
         </p>
       </div>
+
+      {audioNotice && (
+        <div
+          role="status"
+          className="rounded-xl border border-[#C9962F]/35 bg-[#F8F2E4] dark:bg-[#09241B] px-3.5 py-2 text-xs text-[#6B4A0E] dark:text-[#F6DC84] flex items-center justify-between gap-2"
+        >
+          <span>{audioNotice}</span>
+          <button
+            type="button"
+            onClick={() => setAudioNotice(null)}
+            className="text-[11px] font-semibold underline cursor-pointer shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {subTab === 'alphabet' ? (
         <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2.5">
           {ARABIC_ALPHABET.map((item) => {
             const done = progress.masteredLetters.includes(item.id);
+            const isLoading = loadingId === item.id;
+            const isPlaying = playingId === item.id;
+            const clipText = `${item.arabicName}، ${item.exampleWord}`;
             return (
               <div
                 key={item.id}
-                className={`rounded-2xl border p-3 flex flex-col items-center text-center gap-1.5 transition-colors ${
-                  done
-                    ? 'bg-[#E6EFE9] dark:bg-[#E6BD58]/20 border-[#073F2C]/35 dark:border-[#F6DC84]/45'
-                    : 'bg-[#FFFDF7] dark:bg-[#09241B] border-[#C9962F]/25 dark:border-[#E6BD58]/22'
+                className={`rounded-2xl border p-3 flex flex-col items-center text-center gap-1.5 transition-all ${
+                  isPlaying || isLoading
+                    ? 'bg-[#FDF6E1] dark:bg-[#0F3125] border-[#C9962F] dark:border-[#F6DC84] ring-2 ring-[#E6BD58]/40 shadow-sm'
+                    : done
+                      ? 'bg-[#E6EFE9] dark:bg-[#E6BD58]/20 border-[#073F2C]/35 dark:border-[#F6DC84]/45'
+                      : 'bg-[#FFFDF7] dark:bg-[#09241B] border-[#C9962F]/25 dark:border-[#E6BD58]/22'
                 }`}
               >
-                <span className="font-arabic text-4xl leading-tight text-[#073F2C] dark:text-[#F6DC84]">
-                  {item.letter}
-                </span>
-                <p className="text-xs font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
-                  {item.name}
-                </p>
-                <p className="text-[11px] text-[#526258] dark:text-[#A6B9AF]">/{item.sound}/</p>
-                <p dir="rtl" className="font-arabic text-base text-[#8E6312] dark:text-[#E6BD58]">
-                  {item.exampleWord}
-                </p>
-                <p className="text-[10px] text-[#526258] dark:text-[#A6B9AF]">{item.exampleMeaning}</p>
-                <div className="flex items-center gap-1 pt-1">
+                <button
+                  type="button"
+                  onClick={() => void handleTogglePlaySingle(item.id, clipText)}
+                  aria-label={`Play pronunciation for ${item.name}`}
+                  className="w-full flex flex-col items-center gap-1 cursor-pointer active-press"
+                >
+                  <span className="font-arabic text-4xl leading-tight text-[#073F2C] dark:text-[#F6DC84]">
+                    {item.letter}
+                  </span>
+                  <p className="text-xs font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">
+                    {item.name}
+                  </p>
+                  <p className="text-[11px] text-[#526258] dark:text-[#A6B9AF]">/{item.sound}/</p>
+                  <p dir="rtl" className="font-arabic text-base text-[#8E6312] dark:text-[#E6BD58]">
+                    {item.exampleWord}
+                  </p>
+                  <p className="text-[10px] text-[#526258] dark:text-[#A6B9AF]">{item.exampleMeaning}</p>
+                </button>
+                <div className="flex items-center gap-1.5 pt-1">
                   <button
                     type="button"
-                    onClick={() => speakArabic(`${item.arabicName}، ${item.exampleWord}`)}
-                    aria-label={`Listen to ${item.name}`}
-                    className="min-h-[28px] min-w-[28px] rounded-lg border border-[#C9962F]/28 dark:border-[#E6BD58]/25 flex items-center justify-center hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125] cursor-pointer"
+                    onClick={() => void handleTogglePlaySingle(item.id, clipText)}
+                    aria-label={
+                      isPlaying
+                        ? `Stop ${item.name}`
+                        : isLoading
+                          ? `Loading audio for ${item.name}`
+                          : `Listen to ${item.name}`
+                    }
+                    className={`min-h-[28px] px-2 rounded-lg border text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                      isPlaying || isLoading
+                        ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710] border-transparent'
+                        : 'border-[#C9962F]/35 dark:border-[#E6BD58]/30 text-[#073F2C] dark:text-[#F6DC84] hover:bg-[#F1E8D3] dark:hover:bg-[#0F3125]'
+                    }`}
                   >
-                    <Volume2 className="w-3.5 h-3.5" />
+                    {isLoading ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : isPlaying ? (
+                      <Square className="w-2.5 h-2.5 fill-current" />
+                    ) : (
+                      <Volume2 className="w-3 h-3" />
+                    )}
+                    <span>{isPlaying ? 'Stop' : isLoading ? 'Wait' : 'Play'}</span>
                   </button>
                   <button
                     type="button"
@@ -912,13 +1457,17 @@ export const ArabicLearningPanel: React.FC = () => {
           {QURANIC_VOCABULARY.map((word) => {
             const flipped = flippedId === word.id;
             const done = progress.masteredWords.includes(word.id);
+            const isLoading = loadingId === word.id;
+            const isPlaying = playingId === word.id;
             return (
               <div
                 key={word.id}
-                className={`rounded-2xl border p-4 space-y-3 transition-colors ${
-                  done
-                    ? 'bg-[#E6EFE9] dark:bg-[#E6BD58]/20 border-[#073F2C]/35 dark:border-[#F6DC84]/45'
-                    : 'bg-[#FFFDF7] dark:bg-[#09241B] border-[#C9962F]/25 dark:border-[#E6BD58]/22'
+                className={`rounded-2xl border p-4 space-y-3 transition-all ${
+                  isPlaying || isLoading
+                    ? 'bg-[#FDF6E1] dark:bg-[#0F3125] border-[#C9962F] dark:border-[#F6DC84] ring-2 ring-[#E6BD58]/40 shadow-sm'
+                    : done
+                      ? 'bg-[#E6EFE9] dark:bg-[#E6BD58]/20 border-[#073F2C]/35 dark:border-[#F6DC84]/45'
+                      : 'bg-[#FFFDF7] dark:bg-[#09241B] border-[#C9962F]/25 dark:border-[#E6BD58]/22'
                 }`}
               >
                 <div className="flex items-center justify-between text-[10px] text-[#8E6312] dark:text-[#E6BD58] font-semibold">
@@ -949,11 +1498,21 @@ export const ArabicLearningPanel: React.FC = () => {
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#C9962F]/18 dark:border-[#E6BD58]/16">
                   <button
                     type="button"
-                    onClick={() => speakArabic(word.arabic)}
-                    className="min-h-[30px] px-2.5 rounded-lg border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                    onClick={() => void handleTogglePlaySingle(word.id, word.arabic)}
+                    className={`min-h-[30px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                      isPlaying || isLoading
+                        ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710] border-transparent'
+                        : 'border-[#C9962F]/35 dark:border-[#E6BD58]/30 text-[#073F2C] dark:text-[#F6DC84]'
+                    }`}
                   >
-                    <Volume2 className="w-3 h-3" />
-                    Listen
+                    {isLoading ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : isPlaying ? (
+                      <Square className="w-2.5 h-2.5 fill-current" />
+                    ) : (
+                      <Volume2 className="w-3 h-3" />
+                    )}
+                    {isPlaying ? 'Stop' : isLoading ? 'Loading…' : 'Listen'}
                   </button>
                   <button
                     type="button"

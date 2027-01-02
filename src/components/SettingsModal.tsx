@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Accessibility,
+  ArrowLeft,
   Bell,
   BellOff,
   ChevronDown,
@@ -453,21 +454,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Royal Emerald Header */}
-        <div className="royal-header relative flex items-center justify-between px-5 sm:px-7 py-4 border-b border-[#E8BF55]/60 shrink-0">
+        <div className="royal-header relative flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-[#E8BF55]/60 shrink-0">
           <div className="royal-lattice-overlay pointer-events-none absolute inset-0 opacity-45" aria-hidden="true" />
-          <div className="relative">
-            <p className="text-[11px] font-semibold text-[#F6DC84]">
-              Islamic AI Hub · Settings Center
-            </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#FFFDF7]">
-              Settings
-            </h2>
+          <div className="relative flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Back to previous page"
+              title="Back"
+              className="royal-back-btn w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4 sm:w-[18px] sm:h-[18px]" strokeWidth={2.2} />
+            </button>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold text-[#F6DC84] truncate">
+                Islamic AI Hub · Settings Center
+              </p>
+              <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#FFFDF7] leading-tight">
+                Settings
+              </h2>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close settings"
-            className="relative gold-icon-ring min-h-[40px] min-w-[40px] rounded-full flex items-center justify-center cursor-pointer"
+            className="relative gold-icon-ring min-h-[38px] min-w-[38px] rounded-full flex items-center justify-center shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

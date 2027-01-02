@@ -6,6 +6,7 @@ import path from 'path';
 import { Readable } from 'node:stream';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { fileURLToPath } from 'url';
+import zlib from 'zlib';
 import { GoogleGenAI } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1786,7 +1787,70 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else if (fs.existsSync(indexHtmlPath)) {
-    app.use(express.static(distPath));
+    const compressibleExt = /\.(js|mjs|css|json|svg|html|txt|xml)$/i;
+    const gzipCache = new Map<string, { mtimeMs: number; data: Buffer }>();
+    app.use((req: Request, res: Response, next) => {
+      if (
+        req.method !== 'GET' ||
+        req.path.startsWith('/api/') ||
+        !compressibleExt.test(req.path) ||
+        !/\bgzip\b/i.test(String(req.headers['accept-encoding'] || ''))
+      ) {
+        next();
+        return;
+      }
+      const safeRel = path.normalize(req.path).replace(/^(\.\.(\/|\\|$))+/, '');
+      const fullPath = path.join(distPath, safeRel);
+      if (!fullPath.startsWith(distPath) || !fs.existsSync(fullPath)) {
+        next();
+        return;
+      }
+      try {
+        const stat = fs.statSync(fullPath);
+        if (!stat.isFile() || stat.size < 1024) {
+          next();
+          return;
+        }
+        let cached = gzipCache.get(fullPath);
+        if (!cached || cached.mtimeMs !== stat.mtimeMs) {
+          const raw = fs.readFileSync(fullPath);
+          const gz = zlib.gzipSync(raw, { level: 6 });
+          if (gzipCache.size > 80) {
+            const firstKey = gzipCache.keys().next().value;
+            if (firstKey) gzipCache.delete(firstKey);
+          }
+          cached = { mtimeMs: stat.mtimeMs, data: gz };
+          gzipCache.set(fullPath, cached);
+        }
+        if (req.path.startsWith('/assets/')) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        } else if (req.path.startsWith('/data/')) {
+          res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+        } else {
+          res.setHeader('Cache-Control', 'no-cache');
+        }
+        res.type(path.extname(fullPath));
+        res.setHeader('Content-Encoding', 'gzip');
+        res.setHeader('Vary', 'Accept-Encoding');
+        res.setHeader('Content-Length', String(cached.data.length));
+        res.send(cached.data);
+      } catch {
+        next();
+      }
+    });
+    app.use(
+      express.static(distPath, {
+        setHeaders: (res, filePath) => {
+          if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else if (filePath.includes(`${path.sep}data${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+          } else if (filePath.endsWith('sw.js') || filePath.endsWith('index.html')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          }
+        },
+      })
+    );
     app.use((req: Request, res: Response) => {
       if (req.path.startsWith('/api/')) {
         res.status(404).json({ error: 'API route not found.' });

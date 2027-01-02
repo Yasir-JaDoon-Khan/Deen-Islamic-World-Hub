@@ -133,6 +133,28 @@ export function getBismillahAudioUrl(reciter: ReciterId = 'sd.sudais'): string {
   return 'https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/001001.mp3';
 }
 
+export function getTaawwudhAudioMeta(reciter: ReciterId = 'sd.sudais'): {
+  url: string;
+  reciterLabel: string;
+} {
+  if (reciter === 'sd.shuraim') {
+    return {
+      url: 'https://everyayah.com/data/Saood_ash-Shuraym_128kbps/audhubillah.mp3',
+      reciterLabel: 'Shuraim',
+    };
+  }
+  if (reciter === 'sd.ghamdi') {
+    return {
+      url: 'https://everyayah.com/data/Ghamadi_40kbps/audhubillah.mp3',
+      reciterLabel: 'Ghamdi',
+    };
+  }
+  return {
+    url: 'https://everyayah.com/data/Alafasy_128kbps/audhubillah.mp3',
+    reciterLabel: 'Alafasy',
+  };
+}
+
 function formatClock(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) return '0:00';
   const m = Math.floor(sec / 60);

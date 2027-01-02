@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { BookmarkItem, CompanionMode, PrayerName, ViewTab } from '../types';
 import {
-  exportAllLocalWorkspaceData,
+  downloadWorkspaceBackup,
   getActiveAccount,
   getAllAccountsMeta,
   loadArabicProgress,
@@ -61,15 +61,6 @@ interface HubViewProps {
   onOpenPolicy: (policyId?: string) => void;
 }
 
-const HUB_TABS: Array<{ id: HubSection; label: string; icon: typeof LayoutDashboard }> = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'hadith', label: 'Hadith Library', icon: ScrollText },
-  { id: 'hijri', label: 'Hijri Calendar', icon: Calendar },
-  { id: 'tracker', label: 'Quran Tracker', icon: BookOpen },
-  { id: 'quiz', label: 'Quizzes', icon: Award },
-  { id: 'arabic', label: 'Arabic', icon: Languages },
-  { id: 'admin', label: 'Admin', icon: Shield },
-];
 
 interface FeedbackEntry {
   id: string;
@@ -150,15 +141,8 @@ export const HubView: React.FC<HubViewProps> = ({
   };
 
   const handleExportBackup = () => {
-    const json = exportAllLocalWorkspaceData();
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `islamic-ai-hub-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setAdminMessage('Backup JSON downloaded.');
+    const res = downloadWorkspaceBackup();
+    setAdminMessage(res.ok ? `Backup downloaded (${res.filename}).` : res.error || 'Could not export backup.');
   };
 
   const handleClearTxCache = () => {
@@ -204,29 +188,6 @@ export const HubView: React.FC<HubViewProps> = ({
         </p>
       </div>
 
-      {/* Section Navigation */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar border-b border-[#C9962F]/25 dark:border-[#E6BD58]/22 pb-3">
-        {HUB_TABS.map((tab) => {
-          const Icon = tab.icon;
-          const active = section === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setSection(tab.id)}
-              className={`min-h-[40px] px-4 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                active
-                  ? 'bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710]'
-                  : 'bg-[#FFFDF7] dark:bg-[#09241B] border border-[#C9962F]/25 dark:border-[#E6BD58]/22 text-[#526258] dark:text-[#A6B9AF] hover:text-[#0F2B21] dark:hover:text-[#F7F1E2]'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-
       {/* 1. PERSONAL DASHBOARD */}
       {section === 'dashboard' && (
         <div className="space-y-6">
@@ -260,6 +221,14 @@ export const HubView: React.FC<HubViewProps> = ({
               >
                 Ask AI Assistant
               </button>
+              <button
+                type="button"
+                onClick={() => downloadWorkspaceBackup()}
+                className="active-press emerald-outline-btn min-h-[42px] px-4 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Backup Data
+              </button>
             </div>
           </div>
 
@@ -290,7 +259,7 @@ export const HubView: React.FC<HubViewProps> = ({
             <button type="button" onClick={() => setSection('hadith')} className="rounded-2xl bg-[#FFFDF7] dark:bg-[#09241B] border border-[#C9962F]/25 dark:border-[#E6BD58]/22 p-5 text-left space-y-2 hover:border-[#073F2C]/40 cursor-pointer">
               <ScrollText className="w-5 h-5 text-[#073F2C] dark:text-[#F6DC84]" />
               <h3 className="font-display text-2xl font-semibold text-[#0F2B21] dark:text-[#F7F1E2]">Authentic Hadith</h3>
-              <p className="text-xs text-[#526258] dark:text-[#A6B9AF]">{AUTHENTIC_HADITHS.length} verified narrations with Sahih references and AI explanation.</p>
+              <p className="text-xs text-[#526258] dark:text-[#A6B9AF]">300+ verified narrations from Sahih al-Bukhari &amp; An-Nawawi with Arabic, English &amp; AI explanation.</p>
             </button>
             <button type="button" onClick={() => setSection('quiz')} className="rounded-2xl bg-[#FFFDF7] dark:bg-[#09241B] border border-[#C9962F]/25 dark:border-[#E6BD58]/22 p-5 text-left space-y-2 hover:border-[#073F2C]/40 cursor-pointer">
               <Award className="w-5 h-5 text-[#8E6312] dark:text-[#E6BD58]" />

@@ -3,6 +3,7 @@ import {
   Bookmark,
   Check,
   Copy,
+  Download,
   ExternalLink,
   Globe,
   History,
@@ -20,11 +21,144 @@ import {
 import { BookmarkItem, ChatMessage, ChatSource, CompanionMode } from '../types';
 import { useLanguage } from '../lib/i18n';
 import {
+  downloadWorkspaceBackup,
   loadSavedConversations,
   saveSavedConversations,
   type SavedConversation,
 } from '../lib/appSettings';
 import { RichText } from './RichText';
+import { AUTHENTIC_HADITHS } from '../data/hadithLibraryData';
+import { CURATED_DUAS, DAILY_VERSES } from '../data/islamicData';
+
+const ASK_CACHE_KEY = 'noor_ask_cache_v1';
+const MAX_ASK_CACHE = 40;
+
+interface CachedAnswer {
+  key: string;
+  content: string;
+  sources?: ChatSource[];
+  savedAt: string;
+}
+
+function normalizePromptKey(prompt: string, mode: CompanionMode, lang: string): string {
+  return `${mode}|${lang.toLowerCase()}|${prompt.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim()}`;
+}
+
+function loadAskCache(): CachedAnswer[] {
+  try {
+    const raw = window.localStorage.getItem(ASK_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as CachedAnswer[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveAskCache(entry: CachedAnswer) {
+  try {
+    const next = [entry, ...loadAskCache().filter((item) => item.key !== entry.key)].slice(0, MAX_ASK_CACHE);
+    window.localStorage.setItem(ASK_CACHE_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function isSlowNetwork(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  if (!navigator.onLine) return true;
+  const conn = (navigator as unknown as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  if (!conn) return false;
+  return Boolean(conn.saveData || conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g' || conn.effectiveType === '3g');
+}
+
+function buildOfflineReferenceReply(prompt: string): string {
+  const tokens = prompt
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !['what', 'when', 'where', 'with', 'about', 'does', 'that', 'this', 'from', 'how', 'why', 'can', 'you', 'the', 'and', 'for', 'are', 'islam', 'islamic'].includes(w));
+
+  const isWhatIsIslam = /what\s+is\s+islam|about\s+islam|pillars\s+of\s+islam|basics\s+of\s+islam|who\s+is\s+allah/i.test(prompt);
+
+  const lines: string[] = [
+    '**Offline Reference (Saved on This Device)**',
+    '',
+    'The live AI server could not be reached right now due to weak or offline internet. Below is verified Islamic reference material built directly into Islamic AI Hub — tap **Retry** when your connection improves for a full live answer.',
+    '',
+  ];
+
+  if (isWhatIsIslam) {
+    lines.push(
+      '**Foundations of Islam (Authentic Hadith — Sahih al-Bukhari 8 · Sahih Muslim 16):**',
+      'Islam means peaceful submission to the One God (Allah). The Prophet Muhammad (peace be upon him) summarized its five core pillars:',
+      '1. **Shahadah** — Testifying there is no deity worthy of worship except Allah, and Muhammad is His Messenger.',
+      '2. **Salah** — Establishing the five daily prayers (Fajr, Dhuhr, Asr, Maghrib, Isha).',
+      '3. **Zakah** — Giving purifying charity to those in need.',
+      '4. **Sawm** — Fasting during the month of Ramadan.',
+      '5. **Hajj** — Pilgrimage to the Kaaba in Makkah for those able to make the journey.',
+      '',
+      '**From the Noble Quran (Al-Ikhlas 112:1–4):**',
+      'Say, “He is Allah, [who is] One, Allah, the Eternal Refuge. He neither begets nor is born, nor is there to Him any equivalent.”'
+    );
+    return lines.join('\n');
+  }
+
+  const matchedHadiths = AUTHENTIC_HADITHS.filter((h) => {
+    const hay = `${h.title} ${h.translation} ${h.category} ${h.reflectionNote}`.toLowerCase();
+    return tokens.some((t) => hay.includes(t));
+  }).slice(0, 2);
+
+  const matchedVerses = DAILY_VERSES.filter((v) => {
+    const hay = `${v.surah} ${v.translation} ${v.theme || ''}`.toLowerCase();
+    return tokens.some((t) => hay.includes(t));
+  }).slice(0, 2);
+
+  const matchedDuas = CURATED_DUAS.filter((d) => {
+    const hay = `${d.title} ${d.translation} ${d.category}`.toLowerCase();
+    return tokens.some((t) => hay.includes(t));
+  }).slice(0, 1);
+
+  if (matchedVerses.length === 0 && matchedHadiths.length === 0 && matchedDuas.length === 0) {
+    const sample = AUTHENTIC_HADITHS[0];
+    const verse = DAILY_VERSES[0];
+    lines.push(
+      `**Verified Reminder (${verse.surah} ${verse.ayah}):**`,
+      `“${verse.translation}”`,
+      ''
+    );
+    if (sample) {
+      lines.push(
+        `**Authentic Hadith (${sample.reference}):**`,
+        `“${sample.translation}”`
+      );
+    }
+    return lines.join('\n');
+  }
+
+  for (const v of matchedVerses) {
+    lines.push(
+      `**Quran — ${v.surah} (${v.ayah}):**`,
+      `“${v.translation}”`,
+      ''
+    );
+  }
+  for (const h of matchedHadiths) {
+    lines.push(
+      `**Hadith — ${h.reference} (${h.title}):**`,
+      `“${h.translation}”`,
+      ''
+    );
+  }
+  for (const d of matchedDuas) {
+    lines.push(
+      `**Dua — ${d.title} (${d.source}):**`,
+      `“${d.translation}”`
+    );
+  }
+
+  return lines.join('\n').trim();
+}
 
 interface AskAiViewProps {
   messages: ChatMessage[];
@@ -76,7 +210,10 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
   const [input, setInput] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [retryStatus, setRetryStatus] = useState<string | null>(null);
+  const [lastFailedPrompt, setLastFailedPrompt] = useState<{ prompt: string; mode: CompanionMode } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [backupSaved, setBackupSaved] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyQuery, setHistoryQuery] = useState('');
   const [savedConvs, setSavedConvs] = useState<SavedConversation[]>(() => loadSavedConversations());
@@ -371,8 +508,13 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
 
     stopSpeech();
     setErrorMsg(null);
+    setRetryStatus(null);
+    setLastFailedPrompt(null);
     setVoiceNote(null);
     setInput('');
+
+    const slowNet = isSlowNetwork();
+    const cacheKey = normalizePromptKey(prompt, activeMode, language.name);
 
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
@@ -391,9 +533,11 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
       timestamp: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
     };
 
-    const historyPayload = [...messages, userMsg].map((m) => ({
+    // Keep payload compact on low internet so requests stay fast & small
+    const maxHistoryMsgs = slowNet ? 6 : 14;
+    const historyPayload = [...messages, userMsg].slice(-maxHistoryMsgs).map((m) => ({
       role: m.role,
-      content: m.content,
+      content: m.content.slice(0, 1200),
     }));
 
     setMessages((prev) => [...prev, userMsg, assistantMsg]);
@@ -402,31 +546,91 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
     const controller = new AbortController();
     abortRef.current = controller;
 
-    try {
-      let response = await fetch('/api/ask', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messages: historyPayload,
-          mode: activeMode,
-          useWebSearch,
-          preferredLanguage: language.name,
-        }),
-        signal: controller.signal,
-      });
+    // If completely offline, immediately serve cached answer or verified built-in reference
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      const cached = loadAskCache().find((item) => item.key === cacheKey);
+      const fallbackContent = cached
+        ? `${cached.content}\n\n*— Saved on this device (you appear to be offline).*`
+        : buildOfflineReferenceReply(prompt);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === assistantId
+            ? { ...m, content: fallbackContent, sources: cached?.sources }
+            : m
+        )
+      );
+      setLastFailedPrompt({ prompt, mode: activeMode });
+      setErrorMsg('You are currently offline. Showing verified content saved on this device — tap Retry when back online.');
+      setIsStreaming(false);
+      abortRef.current = null;
+      return;
+    }
 
-      if (!response.ok && useWebSearch && response.status >= 500) {
-        response = await fetch('/api/ask', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            messages: historyPayload,
-            mode: activeMode,
-            useWebSearch: false,
-            preferredLanguage: language.name,
-          }),
-          signal: controller.signal,
-        });
+    try {
+      const maxAttempts = 3;
+      let response: Response | null = null;
+      let lastFetchError: unknown = null;
+
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        if (controller.signal.aborted) break;
+
+        // Automatically use lightweight mode (no web search) on slow networks or retry attempts
+        const attemptUseSearch = attempt === 1 && !slowNet && useWebSearch;
+        if (attempt > 1) {
+          setRetryStatus(`Weak connection — retrying (${attempt}/${maxAttempts}) in lightweight mode…`);
+          await new Promise((r) => window.setTimeout(r, 900 * attempt));
+          if (controller.signal.aborted) break;
+        } else if (slowNet && useWebSearch) {
+          setRetryStatus('Low internet detected — using lightweight mode…');
+        }
+
+        const attemptController = new AbortController();
+        const timeoutMs = slowNet ? 35000 : 25000;
+        const timeoutId = window.setTimeout(() => attemptController.abort(), timeoutMs);
+        const onUserAbort = () => attemptController.abort();
+        controller.signal.addEventListener('abort', onUserAbort, { once: true });
+
+        try {
+          const res = await fetch('/api/ask', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              messages: historyPayload,
+              mode: activeMode,
+              useWebSearch: attemptUseSearch,
+              preferredLanguage: language.name,
+            }),
+            signal: attemptController.signal,
+          });
+          window.clearTimeout(timeoutId);
+          controller.signal.removeEventListener('abort', onUserAbort);
+
+          if (res.ok) {
+            response = res;
+            break;
+          }
+          // Retry transient 5xx / 429 / 408 errors; stop immediately on 4xx client errors
+          if (res.status >= 500 || res.status === 429 || res.status === 408) {
+            lastFetchError = new Error('The server is taking longer than usual. Please retry.');
+            response = res;
+            continue;
+          }
+          response = res;
+          break;
+        } catch (fetchErr) {
+          window.clearTimeout(timeoutId);
+          controller.signal.removeEventListener('abort', onUserAbort);
+          if (controller.signal.aborted) {
+            throw fetchErr;
+          }
+          lastFetchError = fetchErr;
+        }
+      }
+
+      setRetryStatus(null);
+
+      if (!response) {
+        throw lastFetchError || new Error('Unable to connect right now. Please check your connection and try again.');
       }
 
       if (!response.ok) {
@@ -448,6 +652,7 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
       const decoder = new TextDecoder();
       let buffer = '';
       let fullReply = '';
+      let collectedSources: ChatSource[] | undefined;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -477,6 +682,7 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
                 )
               );
             } else if (evt.type === 'sources' && Array.isArray(evt.sources)) {
+              collectedSources = evt.sources;
               setMessages((prev) =>
                 prev.map((m) =>
                   m.id === assistantId ? { ...m, sources: evt.sources } : m
@@ -511,6 +717,7 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
                 )
               );
             } else if (evt.type === 'sources' && Array.isArray(evt.sources)) {
+              collectedSources = evt.sources;
               setMessages((prev) =>
                 prev.map((m) =>
                   m.id === assistantId ? { ...m, sources: evt.sources } : m
@@ -523,7 +730,16 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
         }
       }
 
-      if (autoSpeak && fullReply.trim()) {
+      if (fullReply.trim()) {
+        saveAskCache({
+          key: cacheKey,
+          content: fullReply,
+          sources: collectedSources,
+          savedAt: new Date().toISOString(),
+        });
+      }
+
+      if (autoSpeak && fullReply.trim() && !slowNet) {
         void handleToggleSpeak(
           {
             id: assistantId,
@@ -536,15 +752,32 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
         );
       }
     } catch (err) {
-      if ((err as Error).name === 'AbortError') {
+      setRetryStatus(null);
+      if ((err as Error).name === 'AbortError' && controller.signal.aborted) {
         // user stopped stream
       } else {
-        const message = err instanceof Error ? err.message : 'Something went wrong. Please try again.';
-        setErrorMsg(message);
-        setMessages((prev) => prev.filter((m) => m.id !== assistantId || m.content.trim().length > 0));
+        const cached = loadAskCache().find((item) => item.key === cacheKey);
+        const fallbackContent = cached
+          ? `${cached.content}\n\n*— Saved on this device (live connection unavailable right now).*`
+          : buildOfflineReferenceReply(prompt);
+
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId && m.content.trim().length === 0
+              ? { ...m, content: fallbackContent, sources: cached?.sources }
+              : m
+          )
+        );
+        setLastFailedPrompt({ prompt, mode: activeMode });
+        setErrorMsg(
+          cached
+            ? 'Connection was weak, so your saved answer was loaded from this device.'
+            : 'Live AI could not be reached on this connection. Showing verified reference content saved on your device — tap Retry when signal improves.'
+        );
       }
     } finally {
       setIsStreaming(false);
+      setRetryStatus(null);
       abortRef.current = null;
     }
   };
@@ -714,6 +947,24 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const res = downloadWorkspaceBackup();
+                if (res.ok) {
+                  setBackupSaved(true);
+                  window.setTimeout(() => setBackupSaved(false), 2400);
+                } else {
+                  setErrorMsg(res.error || 'Could not export backup on this device.');
+                }
+              }}
+              title="Download backup of chats & saved data"
+              aria-label="Backup data"
+              className="min-h-[34px] px-2.5 rounded-lg border border-[#C9962F]/28 dark:border-[#E6BD58]/25 text-xs font-medium text-[#526258] dark:text-[#A6B9AF] hover:text-[#0F2B21] dark:hover:text-[#F7F1E2] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            >
+              {backupSaved ? <Check className="w-3.5 h-3.5 text-[#073F2C] dark:text-[#F6DC84]" /> : <Download className="w-3.5 h-3.5" />}
+              <span>{backupSaved ? 'Saved' : 'Backup'}</span>
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -1068,9 +1319,11 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
                           }
                         >
                           <span>
-                            {msg.sources && msg.sources.length > 0
-                              ? 'Answering from source'
-                              : 'Searching'}
+                            {retryStatus
+                              ? retryStatus
+                              : msg.sources && msg.sources.length > 0
+                                ? 'Answering from source'
+                                : 'Searching'}
                           </span>
                           <span className="inline-flex items-end gap-1 h-4" aria-hidden="true">
                             <span
@@ -1125,8 +1378,32 @@ export const AskAiView: React.FC<AskAiViewProps> = ({
             })}
 
             {errorMsg && (
-              <div className="p-4 rounded-xl bg-[#FEF2F2] dark:bg-[#451A1A]/40 border border-[#FECACA] dark:border-[#991B1B]/50 text-sm text-[#991B1B] dark:text-[#FCA5A5]">
-                {errorMsg}
+              <div className="p-3.5 rounded-xl bg-[#FDF6E1] dark:bg-[#0F3125] border border-[#C9962F]/40 dark:border-[#E6BD58]/35 text-xs sm:text-sm text-[#5F410A] dark:text-[#F6DC84] flex flex-wrap items-center justify-between gap-2.5">
+                <span className="min-w-0 flex-1 leading-relaxed">{errorMsg}</span>
+                {lastFailedPrompt && !isStreaming && (
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => void sendMessage(lastFailedPrompt.prompt, lastFailedPrompt.mode)}
+                      className="min-h-[32px] px-3 rounded-lg bg-[#073F2C] dark:bg-[#E6BD58] text-white dark:text-[#041710] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      Retry
+                    </button>
+                    {useWebSearch && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUseWebSearch(false);
+                          void sendMessage(lastFailedPrompt.prompt, lastFailedPrompt.mode);
+                        }}
+                        className="min-h-[32px] px-2.5 rounded-lg border border-[#C9962F]/45 text-xs font-semibold text-[#073F2C] dark:text-[#F6DC84] cursor-pointer"
+                      >
+                        Lite Mode
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             )}
             <div ref={bottomRef} />

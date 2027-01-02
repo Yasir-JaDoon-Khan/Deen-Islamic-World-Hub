@@ -498,6 +498,37 @@ export function exportAllLocalWorkspaceData(): string {
   return JSON.stringify(payload, null, 2);
 }
 
+export function downloadWorkspaceBackup(): { ok: boolean; filename: string; error?: string } {
+  const filename = `islamic-ai-hub-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  try {
+    const json = exportAllLocalWorkspaceData();
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.rel = 'noopener';
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    window.setTimeout(() => {
+      try {
+        document.body.removeChild(a);
+      } catch {
+        // ignore
+      }
+      URL.revokeObjectURL(url);
+    }, 1500);
+    return { ok: true, filename };
+  } catch (err) {
+    return {
+      ok: false,
+      filename,
+      error: err instanceof Error ? err.message : 'Unable to download backup file.',
+    };
+  }
+}
+
 export async function wipeAllLocalWorkspaceData(): Promise<void> {
   try {
     const toRemove: string[] = [];

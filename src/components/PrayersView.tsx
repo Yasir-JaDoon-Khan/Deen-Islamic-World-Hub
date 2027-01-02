@@ -22,6 +22,7 @@ import {
   getBismillahAudioUrl,
   getRabbanaAtinaAudioUrl,
   getSurahAudioUrl,
+  getTaawwudhAudioMeta,
   RECITERS,
   SurahAudioButton,
   type ReciterId,
@@ -524,17 +525,38 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                       onEnded={() => handleStepEnded(stepIndex)}
                     />
                   ) : step.id === 'taawwudh-tasmiyah' ? (
-                    <PrayerAudioButton
-                      id={step.id}
-                      label={`Bismillah (${selectedReciterMeta.shortLabel})`}
-                      audioUrl={getBismillahAudioUrl(reciter)}
-                      activeId={activePrayerAudioId}
-                      onActivate={(nextId) => {
-                        setActiveAudioSurah(null);
-                        setActivePrayerAudioId(nextId);
-                      }}
-                      onEnded={() => handleStepEnded(stepIndex)}
-                    />
+                    (() => {
+                      const taawwudhMeta = getTaawwudhAudioMeta(reciter);
+                      return (
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <PrayerAudioButton
+                            id={`${step.id}-taawwudh`}
+                            label={`Ta’awwudh (${taawwudhMeta.reciterLabel})`}
+                            audioUrl={taawwudhMeta.url}
+                            activeId={activePrayerAudioId}
+                            onActivate={(nextId) => {
+                              setActiveAudioSurah(null);
+                              setActivePrayerAudioId(nextId);
+                            }}
+                            onEnded={() => {
+                              setActiveAudioSurah(null);
+                              setActivePrayerAudioId(step.id);
+                            }}
+                          />
+                          <PrayerAudioButton
+                            id={step.id}
+                            label={`Bismillah (${selectedReciterMeta.shortLabel})`}
+                            audioUrl={getBismillahAudioUrl(reciter)}
+                            activeId={activePrayerAudioId}
+                            onActivate={(nextId) => {
+                              setActiveAudioSurah(null);
+                              setActivePrayerAudioId(nextId);
+                            }}
+                            onEnded={() => handleStepEnded(stepIndex)}
+                          />
+                        </div>
+                      );
+                    })()
                   ) : step.id === 'dua-before-salam' ? (
                     <PrayerAudioButton
                       id={step.id}

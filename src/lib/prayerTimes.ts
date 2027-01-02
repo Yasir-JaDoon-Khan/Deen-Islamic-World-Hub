@@ -244,7 +244,7 @@ export function formatHijriDate(date: Date): string {
     try {
       const formatter = new Intl.DateTimeFormat(locale, {
         day: 'numeric',
-        month: 'long',
+        month: 'numeric',
         year: 'numeric',
       });
       const resolvedCalendar = formatter.resolvedOptions().calendar || '';
@@ -252,11 +252,12 @@ export function formatHijriDate(date: Date): string {
         continue;
       }
       const parts = formatter.formatToParts(date);
-      const month = parts.find((p) => p.type === 'month')?.value;
+      const monthRaw = parts.find((p) => p.type === 'month')?.value || '';
+      const monthNum = parseInt(monthRaw, 10);
       const day = parts.find((p) => p.type === 'day')?.value;
       const year = parts.find((p) => p.type === 'year')?.value;
-      if (month && day && year) {
-        return `${month} ${day}, ${year} AH`;
+      if (!Number.isNaN(monthNum) && monthNum >= 1 && monthNum <= 12 && day && year) {
+        return `${HIJRI_MONTHS[monthNum - 1]} ${day}, ${year} AH`;
       }
     } catch {
       // Try next locale or fallback algorithm
